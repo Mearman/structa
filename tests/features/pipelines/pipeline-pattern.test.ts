@@ -1,6 +1,6 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
-import { RunnableStructa } from "../../../src/structa";
+import { RunnableStructa } from "../../../src/index";
 
 describe("Pipeline Pattern (pipe)", () => {
 	it("should compose two runnable instances", async () => {

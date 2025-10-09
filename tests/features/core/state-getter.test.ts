@@ -1,6 +1,6 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
-import { Structa } from "../../../src/structa";
+import { Structa } from "../../../src/index";
 
 describe("State Getter", () => {
 	it("should return readonly state via getter", () => {

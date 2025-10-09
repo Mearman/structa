@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { RunnableStructa } from "../../../src/structa.js";
+import { RunnableStructa } from "../../../src/index";
 
 describe("pipeline runnable composition", () => {
 	it("composes runnables correctly", async () => {
