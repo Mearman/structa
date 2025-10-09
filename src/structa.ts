@@ -1,4 +1,6 @@
 // src/structa.ts
+import { capabilityRegistry } from "./capability-registry";
+import { EnrichedStructa, enrichedStructa } from "./enriched-structa";
 import type { Immutable, Serialiser } from "./types";
 
 /**
@@ -187,10 +189,7 @@ export class Structa<TState = Record<string, unknown>> {
 
 	/** Alias for fluent.with - set a single property value. */
 	set<K extends keyof TState>(k: K, v: TState[K]): this {
-		this.update((s) => {
-			s[k] = v;
-		});
-		return this;
+		return this.transform(k, v);
 	}
 
 	// ---------- Builder Pattern ----------
@@ -212,6 +211,18 @@ export class Structa<TState = Record<string, unknown>> {
 	merge(patch: Partial<TState>): Immutable<TState> {
 		const merged = { ...structuredClone(this._state), ...patch };
 		return deepImmutable(merged);
+	}
+
+	// ---------- Enrichment Pattern ----------
+
+	/** Create an enriched version of this Structa instance. */
+	enrich(): EnrichedStructa<TState> {
+		return enrichedStructa(this);
+	}
+
+	/** Auto-enrich this Structa instance using the global CapabilityRegistry. */
+	autoEnrich(): EnrichedStructa<TState, any> {
+		return capabilityRegistry.autoEnrich(this);
 	}
 
 	// ---------- Factory Pattern ----------
