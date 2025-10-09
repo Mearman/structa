@@ -1,3 +1,10 @@
+## [1.4.1](https://github.com/Mearman/structa/compare/v1.4.0...v1.4.1) (2025-10-09)
+
+
+### Bug Fixes
+
+* enable direct capability instance access in proxy handler ([ce1643d](https://github.com/Mearman/structa/commit/ce1643d7f649ac64234b9979bfd5b56dd4c81409))
+
 # [1.4.0](https://github.com/Mearman/structa/compare/v1.3.0...v1.4.0) (2025-10-09)
 
 
