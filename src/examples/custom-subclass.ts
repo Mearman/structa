@@ -145,8 +145,8 @@ const json = user.declarative().toJSON();
 const rehydrated = user.declarative().fromJSON(json);
 
 console.log("Rehydrated user:", {
-	username: (rehydrated.state as UserProfile).username,
-	email: (rehydrated.state as UserProfile).email,
+	username: rehydrated.state.username,
+	email: rehydrated.state.email,
 });
 
 // Use inherited pipeline pattern
