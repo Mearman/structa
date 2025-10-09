@@ -166,7 +166,15 @@ export class EnrichedStructa<
 			return Reflect.get(target, prop, receiver);
 		}
 
-		// Check if this is a capability method
+		// Check if this is a capability access
+		for (const [name] of this.capabilities) {
+			if (prop === name) {
+				// Return the capability instance
+				return this.getCapabilityInstance(name);
+			}
+		}
+
+		// Check if this is a capability method (capabilityName.methodName)
 		for (const [name, entry] of this.capabilities) {
 			try {
 				const capabilityInstance = this.getCapabilityInstance(name);
