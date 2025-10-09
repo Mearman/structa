@@ -2,6 +2,59 @@
 import type { Immutable, Runnable, Serialiser } from "./types";
 
 /**
+ * Deep immutability helper that uses Proxy to actively prevent mutations.
+ * Throws errors on any attempt to modify, regardless of strict mode.
+ */
+function deepImmutable<T>(obj: T, path = "state"): Immutable<T> {
+	// Handle primitives and null
+	if (obj === null || typeof obj !== "object") {
+		return obj as Immutable<T>;
+	}
+
+	// Deep freeze recursively to prevent modifications
+	const deepFreeze = (o: any, p: string): any => {
+		if (o === null || typeof o !== "object" || Object.isFrozen(o)) {
+			return o;
+		}
+
+		// Freeze this level
+		Object.freeze(o);
+
+		// Recursively freeze nested objects/arrays
+		Object.keys(o).forEach((key) => {
+			const value = o[key];
+			if (value !== null && typeof value === "object") {
+				deepFreeze(value, `${p}.${key}`);
+			}
+		});
+
+		return o;
+	};
+
+	// Deep freeze first
+	deepFreeze(obj, path);
+
+	// Wrap in proxy to throw descriptive errors
+	return new Proxy(obj, {
+		set(_target, prop) {
+			throw new TypeError(
+				`Cannot assign to read-only property '${String(prop)}' of ${path}`
+			);
+		},
+		deleteProperty(_target, prop) {
+			throw new TypeError(
+				`Cannot delete read-only property '${String(prop)}' of ${path}`
+			);
+		},
+		defineProperty(_target, prop) {
+			throw new TypeError(
+				`Cannot define property '${String(prop)}' on read-only ${path}`
+			);
+		},
+	}) as Immutable<T>;
+}
+
+/**
  * Default JSON serializer using structuredClone for parsing.
  */
 export const defaultSerializer = <TState>(): Serialiser<TState> => ({
@@ -10,10 +63,10 @@ export const defaultSerializer = <TState>(): Serialiser<TState> => ({
 });
 
 /**
- * AbstractStructu — domain-agnostic base with all patterns as methods.
+ * AbstractStructa — domain-agnostic base with all patterns as methods.
  * Subclasses inherit fluent, builder, factory, declarative, and pipeline.
  */
-export abstract class AbstractStructu<TState, TIn = unknown, TOut = unknown> {
+export abstract class AbstractStructa<TState, TIn = unknown, TOut = unknown> {
 	public readonly kind: string;
 	protected _state: TState;
 	protected _runner?: (input: TIn) => Promise<TOut> | TOut;
@@ -41,7 +94,7 @@ export abstract class AbstractStructu<TState, TIn = unknown, TOut = unknown> {
 	/** Immutable snapshot (Builder finalise). */
 	build(): Immutable<TState> {
 		const snap: TState = structuredClone(this._state);
-		return Object.freeze(snap) as Immutable<TState>;
+		return deepImmutable(snap);
 	}
 
 	// ---------- Fluent Pattern ----------
@@ -54,10 +107,18 @@ export abstract class AbstractStructu<TState, TIn = unknown, TOut = unknown> {
 				});
 				return this;
 			},
-			done(): AbstractStructu<TState, TIn, TOut> {
+			done(): AbstractStructa<TState, TIn, TOut> {
 				return self;
 			},
 		};
+	}
+
+	/** Alias for fluent.with - set a single property value. */
+	set<K extends keyof TState>(k: K, v: TState[K]): this {
+		this.update((s) => {
+			s[k] = v;
+		});
+		return this;
 	}
 
 	// ---------- Builder Pattern ----------
@@ -70,9 +131,15 @@ export abstract class AbstractStructu<TState, TIn = unknown, TOut = unknown> {
 				return this;
 			},
 			build(): Immutable<TState> {
-				return Object.freeze(staged) as Immutable<TState>;
+				return deepImmutable(staged);
 			},
 		};
+	}
+
+	/** Alias for builder pattern - merge partial state and return immutable snapshot. */
+	merge(patch: Partial<TState>): Immutable<TState> {
+		const merged = { ...structuredClone(this._state), ...patch };
+		return deepImmutable(merged);
 	}
 
 	// ---------- Factory Pattern ----------
@@ -128,9 +195,9 @@ export abstract class AbstractStructu<TState, TIn = unknown, TOut = unknown> {
 	 * The returned Structa is Runnable from `TIn` to `UOut`.
 	 */
 	pipe<UOut>(
-		next: AbstractStructu<unknown, TOut, UOut> & Runnable<TOut, UOut>
+		next: AbstractStructa<unknown, TOut, UOut> & Runnable<TOut, UOut>
 	): Structa<{}, TIn, UOut> & Runnable<TIn, UOut> {
-		const self = this as AbstractStructu<TState, TIn, TOut> &
+		const self = this as AbstractStructa<TState, TIn, TOut> &
 			Runnable<TIn, TOut>;
 		const composed = new Structa<{}, TIn, UOut>(
 			`${self.kind}|>${next.kind}`,
@@ -157,7 +224,7 @@ export class Structa<
 		TIn = unknown,
 		TOut = unknown
 	>
-	extends AbstractStructu<TState, TIn, TOut>
+	extends AbstractStructa<TState, TIn, TOut>
 	implements Runnable<TIn, TOut>
 {
 	constructor(
