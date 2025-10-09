@@ -1,0 +1,28 @@
+# Development files
+.tmp/
+src/
+tests/
+.github/
+.husky/
+commitlint.config.js
+tsup.config.ts
+tsconfig*.json
+.pnpm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/
+
+# Logs
+*.log
+logs/
+
+# Coverage
+coverage/
+
+# Build artifacts (keep only dist/)
+!dist/
