@@ -1,3 +1,15 @@
+# [2.0.0](https://github.com/Mearman/structa/compare/v1.5.0...v2.0.0) (2025-10-09)
+
+
+### Features
+
+* introduce variadic tuples for pipeline composition ([38ed049](https://github.com/Mearman/structa/commit/38ed049b810b87e39ef88b5920a362cb026b15c2))
+
+
+### BREAKING CHANGES
+
+* pipeAll method signature uses variadic tuples for type safety
+
 # [1.5.0](https://github.com/Mearman/structa/compare/v1.4.1...v1.5.0) (2025-10-09)
 
 
