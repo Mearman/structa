@@ -1,5 +1,7 @@
 # Structa
 
+*Pronounced: [ˈstrʌk.tʃɜː](https://ipa-reader.com/?text=ˈstrʌk.tʃɜː&voice=Brian)*
+
 A TypeScript library for structured data with fluent, builder, factory, declarative, and pipeline patterns.
 
 ## Installation
