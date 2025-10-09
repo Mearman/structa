@@ -1,3 +1,10 @@
+# [1.1.0](https://github.com/Mearman/structa/compare/v1.0.0...v1.1.0) (2025-10-09)
+
+
+### Features
+
+* **core:** add deepImmutable helper and aliases (set, merge) for Structa ([f30b17a](https://github.com/Mearman/structa/commit/f30b17a71a83c1c7c6ea5da5dc54cb5498fa0cb2))
+
 # 1.0.0 (2025-10-09)
 
 
