@@ -268,7 +268,6 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           npm config set //npm.pkg.github.com/:_authToken "${NODE_AUTH_TOKEN}"
-          npm config set always-auth true
 
           cp package.json package.json.orig
           jq '.name = "@mearman/structa" | .publishConfig = (.publishConfig // {}) | .publishConfig.registry = "https://npm.pkg.github.com/"' package.json > package.json.tmp
@@ -278,4 +277,3 @@ jobs:
 
           mv package.json.orig package.json
           npm config delete //npm.pkg.github.com/:_authToken || true
-          npm config delete always-auth || true
