@@ -6,12 +6,36 @@ A TypeScript library for structured data with fluent, builder, factory, declarat
 
 ## Installation
 
+### From npm
+
 ```bash
 npm install structa
 # or
 pnpm add structa
 # or
 yarn add structa
+```
+
+### From GitHub Packages
+
+```bash
+npm install @mearman/structa --registry=https://npm.pkg.github.com
+# or
+pnpm add @mearman/structa --registry=https://npm.pkg.github.com
+# or
+yarn add @mearman/structa --registry=https://npm.pkg.github.com
+```
+
+Alternatively, configure your `.npmrc` file:
+
+```
+@mearman:registry=https://npm.pkg.github.com
+```
+
+Then install normally:
+
+```bash
+npm install @mearman/structa
 ```
 
 ## Overview
