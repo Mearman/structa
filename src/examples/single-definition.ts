@@ -1,3 +1,4 @@
+#!/usr/bin/env -S npx tsx
 // examples/single-definition.ts
 import { S, s, Structa, type Immutable, type Serialiser } from "../index";
 
