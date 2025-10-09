@@ -1,6 +1,6 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
-import { AbstractStructu, Structa, type Serialiser } from "../src/index";
+import { AbstractStructa, Structa, type Serialiser } from "../src/index";
 
 describe("custom-subclass", () => {
 	type UserProfile = {
@@ -16,7 +16,7 @@ describe("custom-subclass", () => {
 		updatedAt: string;
 	};
 
-	class UserProfileStructa extends AbstractStructu<UserProfile> {
+	class UserProfileStructa extends AbstractStructa<UserProfile> {
 		constructor(
 			initial: UserProfile,
 			serializer?: Serialiser<UserProfile>
