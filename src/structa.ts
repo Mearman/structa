@@ -69,6 +69,8 @@ export const defaultSerializer = <TState>(): Serialiser<TState> => ({
 export abstract class AbstractStructa<TState, TIn = unknown, TOut = unknown> {
 	public readonly kind: string;
 	protected _state: TState;
+	/** When true this instance prefers immutable operations (operations return clones) */
+	protected _immutable?: boolean;
 	protected _runner?: (input: TIn) => Promise<TOut> | TOut;
 	protected _serializer: Serialiser<TState>;
 
@@ -76,6 +78,58 @@ export abstract class AbstractStructa<TState, TIn = unknown, TOut = unknown> {
 		this.kind = kind;
 		this._state = initial;
 		this._serializer = serializer ?? defaultSerializer<TState>();
+	}
+
+	/** Create a shallow clone of this instance. Subclasses should override when they need custom cloning. */
+	protected abstract clone(): this;
+
+	/** Decide whether operations should produce a new instance or mutate this one. */
+	protected isImmutable(): boolean {
+		return !!this._immutable;
+	}
+
+	/** Return either this instance or a cloned target depending on mutability. */
+	protected getTarget(): this {
+		return this.isImmutable() ? this.clone() : (this as this);
+	}
+
+	/** Universal transform that sets a single property and respects immutable mode. */
+	transform<K extends keyof TState>(key: K, value: TState[K], forceImmutable?: boolean): this {
+		const shouldClone = forceImmutable ?? this.isImmutable();
+		if (shouldClone) {
+			const t = this.clone();
+			// Use update on clone to preserve any subclass behaviour
+			(t as unknown as AbstractStructa<TState, TIn, TOut>).update((s) => {
+				(s as any)[key as string] = value;
+			});
+			return t;
+		}
+
+		this.update((s) => {
+			(s as any)[key as string] = value;
+		});
+		return this;
+	}
+
+	/** Produce pattern: clone, allow imperative edits on the clone, return clone. */
+	produce(fn: (draft: this) => void): this {
+		const draft = this.clone();
+		fn(draft);
+		return draft;
+	}
+
+	/** Switch to explicit immutable mode on a clone and return it. */
+	asImmutable(): this {
+		const c = this.clone();
+		(c as any)._immutable = true;
+		return c;
+	}
+
+	/** Switch to explicit mutable mode on a clone and return it. */
+	asMutable(): this {
+		const c = this.clone();
+		(c as any)._immutable = false;
+		return c;
 	}
 
 	get state(): Readonly<TState> {
@@ -238,6 +292,20 @@ export class Structa<
 			this._runner = (input: TIn) => runner(input, this.state);
 			this.run = this._runner;
 		}
+	}
+
+	/** Shallow clone preserving state, runner and serializer. */
+	protected clone(): this {
+		const copyState = structuredClone(this._state) as TState;
+		const cloned = new Structa<TState, TIn, TOut>(
+			this.kind,
+			copyState,
+			this._runner ? (input: TIn) => this._runner!(input) : undefined,
+			this._serializer
+		) as unknown as this;
+		// preserve immutable flag
+		(cloned as any)._immutable = !!(this as any)._immutable;
+		return cloned;
 	}
 
 	run(input: TIn): Promise<TOut> | TOut {
