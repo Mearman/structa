@@ -1,6 +1,6 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
-import { AbstractStructa, Structa, type Serialiser } from "../../src/index";
+import { Structa, type Serialiser } from "../../src/index";
 
 describe("custom-subclass", () => {
 	type UserProfile = {
@@ -16,7 +16,7 @@ describe("custom-subclass", () => {
 		updatedAt: string;
 	};
 
-	class UserProfileStructa extends AbstractStructa<UserProfile> {
+	class UserProfileStructa extends Structa<UserProfile> {
 		constructor(
 			initial: UserProfile,
 			serializer?: Serialiser<UserProfile>
@@ -50,12 +50,21 @@ describe("custom-subclass", () => {
 			return this.state.role === "admin";
 		}
 
-		clone(patch?: Partial<UserProfile>): UserProfileStructa {
-			const next: UserProfile = {
-				...structuredClone(this._state),
-				...(patch ?? {}),
+		// ---------- Factory Pattern ----------
+		get factory() {
+			const self = this;
+			return {
+				clone(patch?: Partial<UserProfile>): UserProfileStructa {
+					const next: UserProfile = {
+						...structuredClone(self._state),
+						...(patch ?? {}),
+					};
+					return new UserProfileStructa(next, self._serializer);
+				},
+				fork(patch?: Partial<UserProfile>): UserProfileStructa {
+					return this.clone(patch);
+				},
 			};
-			return new UserProfileStructa(next, this._serializer);
 		}
 	}
 
@@ -144,7 +153,7 @@ describe("custom-subclass", () => {
 		assert.strictEqual(user.state.role, "user");
 	});
 
-	it("should clone with custom clone method", () => {
+	it("should clone with factory pattern", () => {
 		const user = new UserProfileStructa({
 			id: "user-001",
 			username: "alice",
@@ -158,7 +167,7 @@ describe("custom-subclass", () => {
 			updatedAt: new Date().toISOString(),
 		});
 
-		const adminUser = user.clone();
+		const adminUser = user.factory.clone();
 		adminUser.promoteToAdmin();
 
 		assert.strictEqual(adminUser.state.username, "alice");
@@ -187,50 +196,5 @@ describe("custom-subclass", () => {
 
 		assert.strictEqual(rehydrated.state.username, "alice");
 		assert.strictEqual(rehydrated.state.email, "alice@example.com");
-	});
-
-	it("should use inherited pipeline pattern", async () => {
-		type ProfileTransform = UserProfile;
-
-		const validateEmail = new Structa<
-			{},
-			ProfileTransform,
-			ProfileTransform
-		>("ValidateEmail", {}, (input: ProfileTransform) => {
-			const next = structuredClone(input);
-			if (!next.email.includes("@")) {
-				next.email = `${next.email}@example.com`;
-			}
-			return next;
-		});
-
-		const normalizeUsername = new Structa<
-			{},
-			ProfileTransform,
-			ProfileTransform
-		>("NormalizeUsername", {}, (input: ProfileTransform) => {
-			const next = structuredClone(input);
-			next.username = next.username.toLowerCase().trim();
-			return next;
-		});
-
-		const processPipeline = validateEmail.pipe(normalizeUsername);
-
-		const testUser = new UserProfileStructa({
-			id: "user-002",
-			username: "  BOB  ",
-			email: "bob",
-			role: "guest",
-			preferences: { theme: "light", notifications: false },
-			createdAt: new Date().toISOString(),
-			updatedAt: new Date().toISOString(),
-		});
-
-		const processed = (await processPipeline.run(
-			testUser.state
-		)) as ProfileTransform;
-
-		assert.strictEqual(processed.username, "bob");
-		assert.strictEqual(processed.email, "bob@example.com");
 	});
 });

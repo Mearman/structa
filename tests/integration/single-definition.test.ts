@@ -1,6 +1,14 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
-import { S, s, Structa, type Immutable, type Serialiser } from "../../src/index";
+import {
+	gs,
+	rs,
+	S,
+	s,
+	ts,
+	type Immutable,
+	type Serialiser,
+} from "../../src/index";
 
 describe("single-definition", () => {
 	type Definition = {
@@ -110,57 +118,6 @@ describe("single-definition", () => {
 		]);
 	});
 
-	it("should support pipeline pattern (runnable transforms)", async () => {
-		type InOut = Definition;
-
-		const ensureHost = new Structa<{}, InOut, InOut>(
-			"EnsureHost",
-			{},
-			(input: InOut) => {
-				const next = structuredClone(input);
-				if (!next.database.host.startsWith("db://")) {
-					next.database.host = `db://${next.database.host}`;
-				}
-				next.transforms = [...next.transforms, "ensureHost"];
-				return next;
-			}
-		);
-
-		const normaliseGraph = new Structa<{}, InOut, InOut>(
-			"NormaliseGraph",
-			{},
-			(input: InOut) => {
-				const next = structuredClone(input);
-				const sorted = [...next.graph.edges].sort(
-					([a1, b1], [a2, b2]) =>
-						a1.localeCompare(a2) || b1.localeCompare(b2)
-				);
-				next.graph = { nodes: next.graph.nodes, edges: sorted };
-				next.transforms = [...next.transforms, "normaliseGraph"];
-				return next;
-			}
-		);
-
-		const pipeline = ensureHost.pipe(normaliseGraph);
-
-		const def = new S<Definition>("Definition", {
-			meta: { id: "def-001", name: "Example", env: "prod" },
-			database: { host: "db.internal", port: 5432 },
-			features: ["logging"],
-			tree: { name: "root", children: [{ name: "nodeA" }] },
-			graph: { nodes: ["root", "nodeA"], edges: [["root", "nodeA"]] },
-			transforms: [],
-		});
-
-		const processed = (await pipeline.run(def.state)) as Definition;
-
-		assert.strictEqual(processed.database.host, "db://db.internal");
-		assert.deepStrictEqual(processed.transforms, [
-			"ensureHost",
-			"normaliseGraph",
-		]);
-	});
-
 	it("should support builder helper (s shorthand)", () => {
 		const altDef: Immutable<Definition> = s<Definition>("Definition", {
 			meta: { id: "def-002", name: "Alt", env: "dev" },
@@ -175,5 +132,43 @@ describe("single-definition", () => {
 
 		assert.strictEqual(altDef.meta.name, "Alt");
 		assert.deepStrictEqual(altDef.features, ["tracing"]);
+	});
+
+	it("should support specialized class builder helpers (rs, gs, ts)", () => {
+		// Test RunnableStructa builder helper
+		const runnableDef = rs<Definition>("RunnableDefinition", {
+			meta: { id: "def-003", name: "Runnable", env: "dev" },
+			database: { host: "localhost", port: 5432 },
+			features: ["logging"],
+			tree: { name: "root", children: [] },
+			graph: { nodes: [], edges: [] },
+			transforms: [],
+		})
+			.with({ features: ["logging", "runnable"] })
+			.build();
+
+		assert.strictEqual(runnableDef.meta.name, "Runnable");
+		assert.deepStrictEqual(runnableDef.features, ["logging", "runnable"]);
+
+		// Test GraphStructa builder helper
+		const graphDef = gs("GraphDefinition", {
+			nodes: ["A", "B"],
+			edges: [["A", "B"]],
+		}).build();
+
+		assert.deepStrictEqual(graphDef.nodes, ["A", "B"]);
+		assert.deepStrictEqual(graphDef.edges, [["A", "B"]]);
+
+		// Test TreeStructa builder helper
+		const treeDef = ts("TreeDefinition", {
+			data: { name: "root", type: "folder" },
+			children: [
+				{ data: { name: "file1.txt", type: "file" }, children: [] },
+			],
+		}).build();
+
+		assert.strictEqual(treeDef.data.name, "root");
+		assert.strictEqual(treeDef.children.length, 1);
+		assert.strictEqual(treeDef.children[0].data.name, "file1.txt");
 	});
 });

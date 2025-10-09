@@ -34,7 +34,9 @@ describe("set and merge aliases", () => {
 				tags: [],
 			});
 
-			cfg.set("enabled", true).set("version", "2.0.0").set("tags", ["beta"]);
+			cfg.set("enabled", true)
+				.set("version", "2.0.0")
+				.set("tags", ["beta"]);
 
 			assert.strictEqual(cfg.state.enabled, true);
 			assert.strictEqual(cfg.state.version, "2.0.0");
