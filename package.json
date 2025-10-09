@@ -18,6 +18,7 @@
 		"build:prod": "pnpm run typecheck && tsup --dts",
 		"dev": "tsup --watch",
 		"example": "tsx src/examples/single-definition.ts",
+		"test": "node --import tsx --test tests/**/*.test.ts",
 		"prepublishOnly": "npm run build"
 	},
 	"keywords": [
@@ -31,6 +32,7 @@
 	"author": "",
 	"license": "MIT",
 	"devDependencies": {
+		"@types/node": "^24.7.0",
 		"tsx": "^4.20.6",
 		"typescript": "^5.9.3",
 		"tsup": "^8.5.0",
