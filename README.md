@@ -48,6 +48,18 @@ Structa provides a flexible, pattern-based approach to working with structured d
 - **Declarative Pattern**: Serialize and deserialize with custom serializers
 - **Pipeline Pattern**: Compose runnable transformations
 
+### Specialized Classes
+
+Structa includes specialized classes for common data structures, built on a modular capability system:
+
+- **RunnableStructa**: For pipeline transformations and data processing workflows
+- **GraphStructa**: For graph data with nodes, edges, and path finding algorithms
+- **TreeStructa**: For hierarchical tree structures with traversal and manipulation operations
+
+### Capability System
+
+The underlying capability system enables composable, type-safe extensions. You can enrich any Structa instance with domain-specific functionality while maintaining full type safety and API consistency.
+
 ## Quick Start
 
 ```typescript
@@ -99,6 +111,24 @@ const altConfig = s<Config>("Config", {
   features: [],
 })
   .with({ features: ["tracing"] })
+  .build();
+
+// Specialized class builder helpers
+import { rs, gs, ts } from "structa";
+
+// RunnableStructa builder
+const runnable = rs("Processor", { config: {} })
+  .with({ config: { batchSize: 10 } })
+  .build();
+
+// GraphStructa builder
+const graph = gs("Network", { nodes: [], edges: [] })
+  .with({ nodes: ["A", "B"] })
+  .build();
+
+// TreeStructa builder
+const tree = ts("Hierarchy", { data: "root", children: [] })
+  .with({ children: [{ data: "child", children: [] }] })
   .build();
 ```
 
@@ -175,6 +205,182 @@ const pipeline = stage1.pipe(stage2);
 const result = await pipeline.run(initialData);
 ```
 
+## Specialized Classes
+
+### RunnableStructa - Pipeline Transformations
+
+RunnableStructa enables composable data processing pipelines with both synchronous and asynchronous operations:
+
+```typescript
+import { RunnableStructa, rs } from "structa";
+
+// Create a data processing pipeline
+const dataProcessor = new RunnableStructa(
+  "DataProcessor",
+  { batchSize: 10, retries: 3 },
+  async (input: string[], state) => {
+    const results = [];
+    for (let i = 0; i < input.length; i += state.batchSize) {
+      const batch = input.slice(i, i + state.batchSize);
+      let attempt = 0;
+      let success = false;
+
+      while (!success && attempt < state.retries) {
+        try {
+          const processed = await processBatch(batch);
+          results.push(...processed);
+          success = true;
+        } catch (error) {
+          attempt++;
+          if (attempt >= state.retries) throw error;
+        }
+      }
+    }
+    return results;
+  }
+);
+
+// Create validation stage
+const validator = new RunnableStructa(
+  "Validator",
+  { rules: ["required", "format"] },
+  (data: any[], state) => {
+    return data.filter(item => {
+      return state.rules.every(rule => validateRule(item, rule));
+    });
+  }
+);
+
+// Create aggregation stage
+const aggregator = new RunnableStructa(
+  "Aggregator",
+  { groupBy: "category" },
+  (data: any[], state) => {
+    const groups = {};
+    data.forEach(item => {
+      const key = item[state.groupBy];
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(item);
+    });
+    return groups;
+  }
+);
+
+// Build and execute pipeline
+const pipeline = dataProcessor.pipe(validator).pipe(aggregator);
+const rawData = ["item1", "item2", "item3"];
+const processedData = await pipeline.run(rawData);
+
+// Create runnable with runner method
+const transformer = new RunnableStructa("Transformer", { multiplier: 2 })
+  .withRunner((input: number[]) => input.map(x => x * 2));
+
+const doubled = await transformer.run([1, 2, 3, 4]); // [2, 4, 6, 8]
+
+// Use builder helper for immutable construction
+const formatter = rs("Formatter", { precision: 2 })
+  .with({
+    precision: 3,
+    format: "currency"
+  })
+  .build()
+  .withRunner((input: number[]) =>
+    input.map(x => `$${x.toFixed(3)}`)
+  );
+
+const formatted = await formatter.run([1.234, 5.678]); // ["$1.234", "$5.678"]
+```
+
+## Capability System
+
+The capability system provides a modular, type-safe way to extend Structa instances with domain-specific functionality. Capabilities are composable and maintain full type safety through TypeScript's type system.
+
+### How It Works
+
+Capabilities are implemented as classes that encapsulate specific behaviors. They can be attached to any Structa instance at runtime, enabling dynamic composition of functionality:
+
+```typescript
+import { Structa, enrichedStructa } from "structa";
+import { myCustomCapability } from "./my-capabilities";
+
+// Create a base Structa instance
+const base = new Structa("Base", { data: "value" });
+
+// Enrich with capabilities
+const enriched = enrichedStructa(base)
+  .enrich(myCustomCapability)
+  .createProxy();
+
+// Access capability methods directly
+enriched.myCapability.customMethod();
+```
+
+### Built-in Capabilities
+
+Structa includes several built-in capabilities that power the specialized classes:
+
+- **RunnableCapability**: Pipeline execution and composition
+- **GraphCapability**: Graph operations (nodes, edges, algorithms)
+- **TreeCapability**: Tree traversal and manipulation
+- **CoreCapability**: Fundamental Structa operations
+
+### Creating Custom Capabilities
+
+You can create custom capabilities to extend Structa with domain-specific functionality:
+
+```typescript
+import { Capability } from "structa";
+
+// Define your capability interface
+interface ValidationCapability {
+  validate(): boolean;
+  validateField(field: string): string[];
+  getErrors(): Record<string, string[]>;
+}
+
+// Implement the capability class
+class ValidationCapabilityImpl implements ValidationCapability {
+  constructor(private structa: Structa<any>) {}
+
+  validate(): boolean {
+    // Implementation
+    return true;
+  }
+
+  validateField(field: string): string[] {
+    // Implementation
+    return [];
+  }
+
+  getErrors(): Record<string, string[]> {
+    // Implementation
+    return {};
+  }
+}
+
+// Create the capability factory
+export const validationCapability: Capability<any, { validation: ValidationCapability }> = {
+  name: "validation",
+  create: (structa) => new ValidationCapabilityImpl(structa)
+};
+
+// Use the custom capability
+const data = new Structa("Data", { name: "", email: "" });
+const enriched = enrichedStructa(data).enrich(validationCapability).createProxy();
+
+if (!enriched.validation.validate()) {
+  console.log("Validation errors:", enriched.validation.getErrors());
+}
+```
+
+### Benefits
+
+- **Type Safety**: Full TypeScript support with autocompletion
+- **Composability**: Mix and match capabilities as needed
+- **Modularity**: Separate concerns into focused capabilities
+- **Extensibility**: Easy to add new functionality without modifying core classes
+- **Performance**: Lazy initialization and efficient proxy-based access
+
 ## Convenient Method Aliases
 
 Structa provides intuitive aliases inspired by popular libraries like Lodash and Immutable.js:
@@ -219,6 +425,9 @@ console.log(release.version);        // "1.1.0" (merged snapshot)
 
 - `AbstractStructa<TState, TIn, TOut>`: Base class with all patterns
 - `Structa<TState, TIn, TOut>`: Concrete implementation
+- `RunnableStructa<TState, TIn, TOut>`: Pipeline transformations and data processing
+- `GraphStructa<TNode, TEdge>`: Graph operations with nodes, edges, and algorithms
+- `TreeStructa<T>`: Hierarchical tree structures and operations
 
 ### Core Methods
 
@@ -238,6 +447,12 @@ console.log(release.version);        // "1.1.0" (merged snapshot)
 
 - `S`: Alias for `Structa` class
 - `s()`: Builder helper function
+- `RS`: Alias for `RunnableStructa` class
+- `GS`: Alias for `GraphStructa` class
+- `TS`: Alias for `TreeStructa` class
+- `rs()`: RunnableStructa builder helper function
+- `gs()`: GraphStructa builder helper function
+- `ts()`: TreeStructa builder helper function
 
 ## Building
 
