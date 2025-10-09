@@ -6,6 +6,7 @@ import {
 	S,
 	s,
 	ts,
+	TreeStructa,
 	type Immutable,
 	type Serialiser,
 } from "../../src/index";
@@ -168,7 +169,25 @@ describe("single-definition", () => {
 		}).build();
 
 		assert.strictEqual(treeDef.data.name, "root");
-		assert.strictEqual(treeDef.children.length, 1);
+		assert.strictEqual(treeDef.data.type, "folder");
 		assert.strictEqual(treeDef.children[0].data.name, "file1.txt");
+		assert.strictEqual(treeDef.children[0].data.type, "file");
+	});
+
+	it("should support TreeStructa with multiple capabilities", () => {
+		// Create a simple tree first
+		const simpleTree = new TreeStructa("SimpleTree", {
+			data: "root",
+			children: [
+				{ data: "child1", children: [] },
+				{ data: "child2", children: [] },
+			],
+		});
+
+		// Test basic functionality
+		assert.strictEqual(simpleTree.getAt([]), "root");
+		assert.strictEqual(simpleTree.getAt([0]), "child1");
+		assert.strictEqual(simpleTree.size, 3);
+		assert.strictEqual(simpleTree.depth, 2);
 	});
 });

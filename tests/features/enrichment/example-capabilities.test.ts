@@ -4,10 +4,13 @@ import {
 	ValidationCapabilityImpl,
 	cachingCapability,
 	eventCapability,
+	graphCapability,
 	loggingCapability,
 	observableCapability,
+	runnableCapability,
 	serializationCapability,
 	timingCapability,
+	treeCapability,
 } from "../../../src/example-capabilities";
 import { Structa, enrichedStructa } from "../../../src/index";
 
@@ -396,6 +399,7 @@ describe("Example Capabilities", () => {
 			assert.deepStrictEqual(oldState, { value: 42, name: "test" });
 
 			// Test unsubscribe
+			unsubscribe();
 			updatedProxy.set("value", 200);
 			updatedProxy.notify();
 
@@ -483,6 +487,495 @@ describe("Example Capabilities", () => {
 
 			assert.strictEqual(proxy.getTimer("test1"), undefined);
 			assert.strictEqual(proxy.getTimer("test2"), undefined);
+		});
+	});
+
+	describe("Runnable Capability", () => {
+		it("should provide runnable methods", () => {
+			const enriched = enrichedStructa(structa).enrich(runnableCapability);
+			const proxy = enriched.createProxy() as any;
+
+			assert(typeof proxy.run === "function");
+			assert(typeof proxy.withRunner === "function");
+			assert(typeof proxy.pipeWithErrorHandling === "function");
+		});
+
+		it("should execute synchronous runner", () => {
+			const enriched = enrichedStructa(structa).enrich(runnableCapability);
+			const proxy = enriched.createProxy() as any;
+
+			const runnable = proxy.withRunner((input: string, state: any) =>
+				`Hello ${input}, value is ${state.value}`
+			);
+
+			const result = runnable.run("world");
+			assert.strictEqual(result, "Hello world, value is 42");
+		});
+
+		it("should execute asynchronous runner", async () => {
+			const enriched = enrichedStructa(structa).enrich(runnableCapability);
+			const proxy = enriched.createProxy() as any;
+
+			const runnable = proxy.withRunner(async (input: string, state: any) =>
+				Promise.resolve(`Async: ${input} - ${state.name}`)
+			);
+
+			const result = await runnable.run("test");
+			assert.strictEqual(result, "Async: test - test");
+		});
+
+		it("should throw error when no runner configured", () => {
+			const enriched = enrichedStructa(structa).enrich(runnableCapability);
+			const proxy = enriched.createProxy() as any;
+
+			assert.throws(() => proxy.run("test"), {
+				message: 'RunnableCapability has no runner configured. Use withRunner() to add one.',
+			});
+		});
+
+		it("should configure runner and execute", () => {
+			const enriched = enrichedStructa(structa).enrich(runnableCapability);
+			const proxy = enriched.createProxy() as any;
+
+			const configured = proxy.withRunner((input: string, state: any) =>
+				`Hello ${input}, value is ${state.value}`
+			);
+
+			const result = configured.run("world");
+			assert.strictEqual(result, "Hello world, value is 42");
+		});
+
+		it("should enhance errors with context", () => {
+			const enriched = enrichedStructa(structa).enrich(runnableCapability);
+			const proxy = enriched.createProxy() as any;
+
+			const runnable = proxy.withRunner(() => {
+				throw new Error("Test error");
+			});
+
+			assert.throws(() => runnable.run("test"), {
+				message: 'Execution failed: Test error',
+			});
+		});
+
+		it("should enhance async errors with context", async () => {
+			const enriched = enrichedStructa(structa).enrich(runnableCapability);
+			const proxy = enriched.createProxy() as any;
+
+			const runnable = proxy.withRunner(async () => {
+				throw new Error("Async test error");
+			});
+
+			await assert.rejects(() => runnable.run("test"), {
+				message: 'Execution failed: Async test error',
+			});
+		});
+
+		it("should pipe with error handling", async () => {
+			const enriched1 = enrichedStructa(structa).enrich(runnableCapability);
+			const proxy1 = enriched1.createProxy() as any;
+			const configured1 = proxy1.withRunner((input: string) => input.toUpperCase());
+
+			const enriched2 = enrichedStructa(
+				new Structa("step2", { multiplier: 2 })
+			).enrich(runnableCapability);
+			const proxy2 = enriched2.createProxy() as any;
+			const configured2 = proxy2.withRunner((input: string) => `${input}!`);
+
+			const pipeline = configured1.pipeWithErrorHandling(configured2);
+
+			const result = await pipeline.run("hello");
+			assert.strictEqual(result, "HELLO!");
+		});
+
+		it("should handle pipeline errors with error handler", async () => {
+			const enriched1 = enrichedStructa(structa).enrich(runnableCapability);
+			const proxy1 = enriched1.createProxy() as any;
+			const configured1 = proxy1.withRunner(() => {
+				throw new Error("Step 1 failed");
+			});
+
+			const enriched2 = enrichedStructa(
+				new Structa("step2", { multiplier: 2 })
+			).enrich(runnableCapability);
+			const proxy2 = enriched2.createProxy() as any;
+			const configured2 = proxy2.withRunner((input: string) => `${input}!`);
+
+			const errorHandler = (error: Error, input: any) =>
+				`Handled: ${error.message}`;
+
+			const pipeline = configured1.pipeWithErrorHandling(configured2, errorHandler);
+
+			const result = await pipeline.run("hello");
+			assert.strictEqual(result, "Handled: Step 1 failed");
+		});
+
+		it("should re-throw pipeline errors without error handler", async () => {
+			const enriched1 = enrichedStructa(structa).enrich(runnableCapability);
+			const proxy1 = enriched1.createProxy() as any;
+			const configured1 = proxy1.withRunner(() => {
+				throw new Error("Step 1 failed");
+			});
+
+			const enriched2 = enrichedStructa(
+				new Structa("step2", { multiplier: 2 })
+			).enrich(runnableCapability);
+			const proxy2 = enriched2.createProxy() as any;
+			const configured2 = proxy2.withRunner((input: string) => `${input}!`);
+
+			const pipeline = configured1.pipeWithErrorHandling(configured2);
+
+			await assert.rejects(() => pipeline.run("hello"), {
+				message: 'Execution failed: Step 1 failed',
+			});
+		});
+	});
+
+	describe("Graph Capability", () => {
+		let graphStructa: Structa<{ nodes: string[]; edges: Array<[string, string, unknown?]> }>;
+
+		beforeEach(() => {
+			graphStructa = new Structa("Graph", {
+				nodes: [],
+				edges: [],
+			});
+		});
+
+		it("should provide graph methods", () => {
+			const enriched = enrichedStructa(graphStructa).enrich(graphCapability);
+			const proxy = enriched.createProxy() as any;
+
+			assert(typeof proxy.addNode === "function");
+			assert(typeof proxy.removeNode === "function");
+			assert(typeof proxy.addEdge === "function");
+			assert(typeof proxy.removeEdge === "function");
+			assert(typeof proxy.getNeighbors === "function");
+			assert(typeof proxy.hasCycles === "function");
+			assert(typeof proxy.bfs === "function");
+			assert(typeof proxy.dfs === "function");
+			assert(typeof proxy.getStats === "function");
+			assert(typeof proxy.toJSON === "function");
+		});
+
+		it("should manage nodes and edges", () => {
+			const enriched = enrichedStructa(graphStructa).enrich(graphCapability);
+			const proxy = enriched.createProxy() as any;
+
+			proxy.addNode("A");
+			proxy.addNode("B");
+			proxy.addEdge("A", "B", "edge1");
+
+			assert.deepStrictEqual(proxy.state.nodes, ["A", "B"]);
+			assert.strictEqual(proxy.state.edges.length, 1);
+			assert.deepStrictEqual(proxy.state.edges[0], ["A", "B", "edge1"]);
+
+			proxy.removeEdge("A", "B");
+			assert.strictEqual(proxy.state.edges.length, 0);
+
+			proxy.removeNode("A");
+			assert.deepStrictEqual(proxy.state.nodes, ["B"]);
+		});
+
+		it("should find paths using BFS and DFS", () => {
+			const graphWithData = new Structa("Graph", {
+				nodes: ["A", "B", "C", "D"],
+				edges: [
+					["A", "B"],
+					["B", "C"],
+					["C", "D"],
+				],
+			});
+			const enriched = enrichedStructa(graphWithData).enrich(graphCapability);
+			const proxy = enriched.createProxy() as any;
+
+			const bfsPath = proxy.bfs("A", "D");
+			assert.deepStrictEqual(bfsPath, ["A", "B", "C", "D"]);
+
+			const dfsPath = proxy.dfs("A", "D");
+			assert.deepStrictEqual(dfsPath, ["A", "B", "C", "D"]);
+		});
+
+		it("should detect cycles", () => {
+			const acyclicGraph = new Structa("Acyclic", {
+				nodes: ["A", "B", "C"],
+				edges: [
+					["A", "B"],
+					["B", "C"],
+				],
+			});
+			const cyclicGraph = new Structa("Cyclic", {
+				nodes: ["A", "B", "C"],
+				edges: [
+					["A", "B"],
+					["B", "C"],
+					["C", "A"],
+				],
+			});
+
+			const acyclicEnriched = enrichedStructa(acyclicGraph).enrich(graphCapability);
+			const acyclicProxy = acyclicEnriched.createProxy() as any;
+			assert.strictEqual(acyclicProxy.hasCycles(), false);
+
+			const cyclicEnriched = enrichedStructa(cyclicGraph).enrich(graphCapability);
+			const cyclicProxy = cyclicEnriched.createProxy() as any;
+			assert.strictEqual(cyclicProxy.hasCycles(), true);
+		});
+
+		it("should get neighbors", () => {
+			const graphWithNeighbors = new Structa("Graph", {
+				nodes: ["A", "B", "C"],
+				edges: [
+					["A", "B"],
+					["B", "C"],
+					["A", "C"],
+				],
+			});
+			const enriched = enrichedStructa(graphWithNeighbors).enrich(graphCapability);
+			const proxy = enriched.createProxy() as any;
+
+			const neighbors = proxy.getNeighbors("A");
+			assert.deepStrictEqual(neighbors.sort(), ["B", "C"]);
+		});
+
+		it("should perform topological sort on DAG", () => {
+			const dag = new Structa("DAG", {
+				nodes: ["A", "B", "C", "D"],
+				edges: [
+					["A", "B"],
+					["A", "C"],
+					["B", "D"],
+					["C", "D"],
+				],
+			});
+			const enriched = enrichedStructa(dag).enrich(graphCapability);
+			const proxy = enriched.createProxy() as any;
+
+			const sorted = proxy.topologicalSort();
+			assert(sorted !== null);
+			// A should come before B and C, B and C before D
+			const aIndex = sorted!.indexOf("A");
+			const bIndex = sorted!.indexOf("B");
+			const cIndex = sorted!.indexOf("C");
+			const dIndex = sorted!.indexOf("D");
+
+			assert(aIndex < bIndex);
+			assert(aIndex < cIndex);
+			assert(bIndex < dIndex);
+			assert(cIndex < dIndex);
+		});
+
+		it("should return null for topological sort on cyclic graph", () => {
+			const cyclicGraph = new Structa("Cyclic", {
+				nodes: ["A", "B", "C"],
+				edges: [
+					["A", "B"],
+					["B", "C"],
+					["C", "A"],
+				],
+			});
+			const enriched = enrichedStructa(cyclicGraph).enrich(graphCapability);
+			const proxy = enriched.createProxy() as any;
+
+			const sorted = proxy.topologicalSort();
+			assert.strictEqual(sorted, null);
+		});
+
+		it("should get graph statistics", () => {
+			const graphWithStats = new Structa("Graph", {
+				nodes: ["A", "B", "C"],
+				edges: [
+					["A", "B"],
+					["B", "C"],
+				],
+			});
+			const enriched = enrichedStructa(graphWithStats).enrich(graphCapability);
+			const proxy = enriched.createProxy() as any;
+
+			const stats = proxy.getStats();
+			assert.strictEqual(stats.nodeCount, 3);
+			assert.strictEqual(stats.edgeCount, 2);
+			assert.strictEqual(stats.hasCycles, false);
+			assert.strictEqual(typeof stats.density, "number");
+		});
+
+		it("should serialize and deserialize graphs", () => {
+			const original = new Structa("TestGraph", {
+				nodes: ["A", "B", "C"],
+				edges: [
+					["A", "B", "edge1"],
+					["B", "C", "edge2"],
+				],
+			});
+			const enriched = enrichedStructa(original).enrich(graphCapability);
+			const proxy = enriched.createProxy() as any;
+
+			const json = proxy.toJSON();
+			assert.strictEqual(json.kind, "TestGraph");
+			assert.deepStrictEqual(json.nodes, ["A", "B", "C"]);
+			assert.strictEqual(json.edges.length, 2);
+
+			// Test fromJSON
+			const newGraph = new Structa("NewGraph", { nodes: [], edges: [] });
+			const newEnriched = enrichedStructa(newGraph).enrich(graphCapability);
+			const newProxy = newEnriched.createProxy() as any;
+
+			newProxy.fromJSON(json);
+			assert.deepStrictEqual(newProxy.state.nodes, original.state.nodes);
+			assert.deepStrictEqual(newProxy.state.edges, original.state.edges);
+		});
+	});
+
+	describe("Tree Capability", () => {
+		let treeStructa: Structa<{ data: string; children: Array<{ data: string; children: any[] }> }>;
+
+		beforeEach(() => {
+			treeStructa = new Structa("Tree", {
+				data: "root",
+				children: [
+					{
+						data: "child1",
+						children: [
+							{ data: "leaf1", children: [] },
+							{ data: "leaf2", children: [] }
+						]
+					},
+					{
+						data: "child2",
+						children: []
+					}
+				]
+			});
+		});
+
+		it("should provide tree methods", () => {
+			const enriched = enrichedStructa(treeStructa).enrich(treeCapability);
+			const proxy = enriched.createProxy() as any;
+
+			assert(typeof proxy.get === "function");
+			assert(typeof proxy.set === "function");
+			assert(typeof proxy.has === "function");
+			assert(typeof proxy.delete === "function");
+			assert(typeof proxy.traverse === "function");
+			assert(typeof proxy.find === "function");
+			assert(typeof proxy.filter === "function");
+			assert(typeof proxy.insert === "function");
+			assert(typeof proxy.remove === "function");
+			assert(typeof proxy.move === "function");
+			assert(typeof proxy.depth === "function");
+			assert(typeof proxy.size === "function");
+			assert(typeof proxy.height === "function");
+			assert(typeof proxy.isBalanced === "function");
+			assert(typeof proxy.clone === "function");
+			assert(typeof proxy.equals === "function");
+			assert(typeof proxy.toArray === "function");
+			assert(typeof proxy.fromArray === "function");
+		});
+
+		it("should get and set values at paths", () => {
+			const enriched = enrichedStructa(treeStructa).enrich(treeCapability);
+			const proxy = enriched.createProxy() as any;
+
+			// Test get
+			assert.strictEqual(proxy.get([]), "root");
+			assert.strictEqual(proxy.get([0]), "child1");
+			assert.strictEqual(proxy.get([0, 0]), "leaf1");
+
+			// Test set
+			proxy.set([0, 0], "modified-leaf1");
+			assert.strictEqual(proxy.get([0, 0]), "modified-leaf1");
+
+			// Test has
+			assert.strictEqual(proxy.has([]), true);
+			assert.strictEqual(proxy.has([0]), true);
+			assert.strictEqual(proxy.has([0, 0]), true);
+			assert.strictEqual(proxy.has([999]), false);
+		});
+
+		it("should traverse the tree", () => {
+			const enriched = enrichedStructa(treeStructa).enrich(treeCapability);
+			const proxy = enriched.createProxy() as any;
+
+			const visited: string[] = [];
+			proxy.traverse((node: any, path: (string | number)[]) => {
+				visited.push(`${node.data}:${path.join('.')}`);
+			});
+
+			assert.strictEqual(visited.length, 5); // root + 2 children + 2 leaves
+			assert(visited.includes("root:"));
+			assert(visited.includes("child1:0"));
+			assert(visited.includes("child2:1"));
+			assert(visited.includes("leaf1:0.0"));
+			assert(visited.includes("leaf2:0.1"));
+		});
+
+		it("should find nodes matching predicate", () => {
+			const enriched = enrichedStructa(treeStructa).enrich(treeCapability);
+			const proxy = enriched.createProxy() as any;
+
+			const leaves = proxy.find((node: any) => node.children.length === 0);
+			assert.strictEqual(leaves.length, 3); // 2 leaves + child2
+
+			const roots = proxy.find((node: any, path: (string | number)[]) => path.length === 0);
+			assert.strictEqual(roots.length, 1);
+			assert.strictEqual(roots[0].node.data, "root");
+		});
+
+		it("should insert and remove nodes", () => {
+			const enriched = enrichedStructa(treeStructa).enrich(treeCapability);
+			const proxy = enriched.createProxy() as any;
+
+			// Insert a new child
+			proxy.insert([], { data: "new-child", children: [] });
+			assert.strictEqual(proxy.get([2]), "new-child");
+
+			// Remove a node
+			const removed = proxy.remove([2]);
+			assert.strictEqual(removed.data, "new-child");
+			assert.strictEqual(proxy.has([2]), false);
+		});
+
+		it("should calculate tree properties", () => {
+			const enriched = enrichedStructa(treeStructa).enrich(treeCapability);
+			const proxy = enriched.createProxy() as any;
+
+			assert.strictEqual(proxy.depth(), 3); // root -> child1 -> leaf1
+			assert.strictEqual(proxy.size(), 5); // root + child1 + child2 + leaf1 + leaf2
+			assert.strictEqual(proxy.height(), 2); // max depth from root
+		});
+
+		it("should convert to and from array", () => {
+			const enriched = enrichedStructa(treeStructa).enrich(treeCapability);
+			const proxy = enriched.createProxy() as any;
+
+			const array = proxy.toArray();
+			assert(Array.isArray(array));
+			assert.strictEqual(array.length, 5);
+
+			// Create a new tree and load from array
+			const newTreeStructa = new Structa("NewTree", {
+				data: "",
+				children: []
+			});
+			const newEnriched = enrichedStructa(newTreeStructa).enrich(treeCapability);
+			const newProxy = newEnriched.createProxy() as any;
+
+			newProxy.fromArray(array);
+			assert.strictEqual(newProxy.get([]), "root");
+			assert.strictEqual(newProxy.size(), 5);
+		});
+
+		it("should clone the tree", () => {
+			const enriched = enrichedStructa(treeStructa).enrich(treeCapability);
+			const proxy = enriched.createProxy() as any;
+
+			const cloned = proxy.clone();
+			assert.strictEqual(cloned.get([]), "root");
+			assert.strictEqual(cloned.size(), proxy.size());
+
+			// Modify clone, original should be unchanged
+			cloned.set([], "modified-root");
+			assert.strictEqual(proxy.get([]), "root");
+			assert.strictEqual(cloned.get([]), "modified-root");
 		});
 	});
 });
