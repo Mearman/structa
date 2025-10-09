@@ -1,4 +1,12 @@
-import { Capability, GraphCapability, GraphEdge } from "./core";
+import { Capability, GraphCapability, GraphEdge, CapabilityCompatibleInstance } from "./core";
+
+/**
+ * Graph state structure that capabilities expect
+ */
+export type GraphState<TNode = string, TEdge = unknown> = {
+	nodes: TNode[];
+	edges: Array<[from: TNode, to: TNode, data?: TEdge]>;
+};
 
 /**
  * Graph capability implementation for graph operations on enriched instances
@@ -15,12 +23,12 @@ export class GraphCapabilityImpl<TNode = string, TEdge = unknown>
 		}
 
 		const getState = () => instance.state;
-		const updateState = (updater: (state: any) => void) => {
+		const updateState = (updater: (draft: GraphState<TNode, TEdge>) => void) => {
 			if (typeof instance.update === 'function') {
 				instance.update(updater);
 			} else {
 				// Fallback for instances without update method
-				updater(instance.state);
+				updater(instance.state as GraphState<TNode, TEdge>);
 			}
 		};
 
@@ -29,32 +37,30 @@ export class GraphCapabilityImpl<TNode = string, TEdge = unknown>
 			addNode: (node: TNode): void => {
 				const state = getState();
 				if (!state.nodes.includes(node)) {
-					updateState((s: any) => {
+					updateState((s) => {
 						s.nodes.push(node);
 					});
 				}
 			},
 
 			removeNode: (node: TNode): void => {
-				updateState((s: any) => {
-					s.nodes = s.nodes.filter((n: TNode) => n !== node);
-					s.edges = s.edges.filter(
-						([from, to]: GraphEdge<TNode, TEdge>) => from !== node && to !== node
-					);
+				updateState((s) => {
+					s.nodes = s.nodes.filter((n) => n !== node);
+					s.edges = s.edges.filter(([from, to]) => from !== node && to !== node);
 				});
 			},
 
 			addEdge: (from: TNode, to: TNode, data?: TEdge): void => {
 				this.apply(instance).addNode(from);
 				this.apply(instance).addNode(to);
-				updateState((s: any) => {
+				updateState((s) => {
 					s.edges.push([from, to, data] as GraphEdge<TNode, TEdge>);
 				});
 			},
 
 			removeEdge: (from: TNode, to: TNode): void => {
-				updateState((s: any) => {
-					s.edges = s.edges.filter(([f, t]: GraphEdge<TNode, TEdge>) => !(f === from && t === to));
+				updateState((s) => {
+					s.edges = s.edges.filter(([f, t]) => !(f === from && t === to));
 				});
 			},
 
