@@ -8,8 +8,3 @@ export interface Serialiser<T> {
 	toJSON(state: Readonly<T>): unknown;
 	fromJSON(blob: unknown): T;
 }
-
-// Runnable constraint for the pipeline/compositional pattern
-export interface Runnable<I, O> {
-	run(input: I): Promise<O> | O;
-}
