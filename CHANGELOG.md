@@ -1,3 +1,11 @@
+# [1.2.0](https://github.com/Mearman/structa/compare/v1.1.2...v1.2.0) (2025-10-09)
+
+
+### Features
+
+* add helper utilities for conditional operations and immutable cloning ([2cde1cf](https://github.com/Mearman/structa/commit/2cde1cfb8e93f35028cf9302a15a088b653a0169))
+* export helper utilities from main index ([e8c5416](https://github.com/Mearman/structa/commit/e8c5416307c9f00a9b417b318865d8e18308877a))
+
 ## [1.1.2](https://github.com/Mearman/structa/compare/v1.1.1...v1.1.2) (2025-10-09)
 
 
