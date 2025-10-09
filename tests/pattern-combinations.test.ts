@@ -1,12 +1,12 @@
-import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { Structa } from '../src/structa.js';
 
 describe('Structa pattern combinations', () => {
   it('mutable fluent updates the same instance', () => {
     const s = Structa.of('test', { a: 1, b: 2 });
-  const before = s.state;
-  s.set('a', 10).set('b', 20);
+    const before = s.state;
+    s.set('a', 10).set('b', 20);
   assert.strictEqual(s.state.a, 10);
   assert.strictEqual(s.state.b, 20);
   // ensure same object reference for state wasn't returned (update replaces state)
@@ -15,8 +15,8 @@ describe('Structa pattern combinations', () => {
 
   it('immutable transform returns a new instance and leaves original unchanged', () => {
     const s0 = Structa.of('test', { x: 1 });
-  const sImmutable = s0.asImmutable();
-  const s1 = sImmutable.transform('x', 42);
+    const sImmutable = s0.asImmutable();
+    const s1 = sImmutable.transform('x', 42);
   assert.strictEqual(s0.state.x, 1);
   assert.strictEqual(s1.state.x, 42);
   assert.notStrictEqual(s1, s0);
@@ -35,7 +35,7 @@ describe('Structa pattern combinations', () => {
 
   it('builder produces immutable snapshot', () => {
     const s = Structa.of('b', { p: 1 });
-  const snap = (s.builder as any).with({ q: 2 }).build();
+    const snap = (s.builder as any).with({ q: 2 }).build();
   assert.strictEqual(s.state.p, 1);
   assert.strictEqual((snap as any).p, 1);
   assert.strictEqual((snap as any).q, 2);
@@ -43,7 +43,7 @@ describe('Structa pattern combinations', () => {
 
   it('factory.clone creates an independent instance', () => {
     const base = Structa.of('f', { t: 1 });
-  const child = (base.factory as any).clone({ t: 2 });
+    const child = (base.factory as any).clone({ t: 2 });
   assert.strictEqual(base.state.t, 1);
   assert.strictEqual(child.state.t, 2);
   // mutating child should not affect base
@@ -56,13 +56,13 @@ describe('Structa pattern combinations', () => {
     const a = Structa.of('a', {}, async (_: unknown) => 2);
     const b = Structa.of('b', {}, async (n: number) => n + 3);
     const pipe = a.pipe(b);
-  const res = await (pipe as any).run(undefined);
+    const res = await (pipe as any).run(undefined);
   assert.strictEqual(res, 5);
   });
 
   it('merge creates an immutable snapshot with merged fields', () => {
     const s = Structa.of('m', { a: 1 });
-  const merged = s.merge({ b: 2 } as any);
+    const merged = s.merge({ b: 2 } as any);
   assert.strictEqual((merged as any).a, 1);
   assert.strictEqual((merged as any).b, 2);
   });
