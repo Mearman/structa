@@ -1,4 +1,5 @@
-export { withImmutable } from './withImmutable';
-export { when } from './when';
-export { toJSONPretty } from './toJSONPretty';
-export { whenAsync } from './whenAsync';
+export { toJSONPretty } from "./toJSONPretty";
+export { when } from "./when";
+export { whenAsync } from "./whenAsync";
+export { withImmutable } from "./withImmutable";
+

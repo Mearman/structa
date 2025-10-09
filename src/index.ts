@@ -1,10 +1,15 @@
 // src/index.ts
+export * from "./capabilities";
+export * from "./capability-registry";
+export * from "./enriched-structa";
+export * from "./example-capabilities";
 export * from "./structa";
 export * from "./types";
 
 // Specialized classes
 export { GraphStructa as Graph, GraphStructa } from "./graph-structa";
 export { TreeStructa as Tree, TreeStructa } from "./tree-structa";
+export type { TreeNode } from "./tree-structa";
 
 // Requested aliases:
 export { GraphStructa as GS } from "./graph-structa";
