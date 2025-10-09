@@ -1,3 +1,11 @@
+# [1.5.0](https://github.com/Mearman/structa/compare/v1.4.1...v1.5.0) (2025-10-09)
+
+
+### Features
+
+* add test-specific TypeScript configuration ([fe5fdf7](https://github.com/Mearman/structa/commit/fe5fdf73410ce49891188312fd3fa898424359ad))
+* enhance TypeScript configuration for better compatibility ([85a2bcb](https://github.com/Mearman/structa/commit/85a2bcb6ea9b27cfba3ca836d860364e10831ff1))
+
 ## [1.4.1](https://github.com/Mearman/structa/compare/v1.4.0...v1.4.1) (2025-10-09)
 
 
