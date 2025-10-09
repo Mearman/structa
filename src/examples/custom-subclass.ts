@@ -58,8 +58,15 @@ class UserProfileStructa extends AbstractStructu<UserProfile> {
 		return this.state.role === "admin";
 	}
 
-	// Custom factory method that returns the correct subclass type
-	cloneUser(patch?: Partial<UserProfile>): UserProfileStructa {
+	/**
+	 * Custom clone method that returns UserProfileStructa instead of Structa.
+	 *
+	 * Note: We can't override `factory.clone()` directly because the base class
+	 * returns Structa<TState>, which has additional methods (like `rehydrate`, `run`)
+	 * that UserProfileStructa doesn't implement. Instead, we provide this method
+	 * alongside the inherited factory for type-safe subclass cloning.
+	 */
+	clone(patch?: Partial<UserProfile>): UserProfileStructa {
 		const next: UserProfile = {
 			...structuredClone(this._state),
 			...(patch ?? {}),
@@ -119,8 +126,8 @@ console.log("Immutable snapshot:", {
 	originalRole: user.state.role, // original unchanged
 });
 
-// Use custom factory method to create variants with correct type
-const adminUser = user.cloneUser();
+// Use custom clone method to create variants with correct type
+const adminUser = user.clone();
 adminUser.promoteToAdmin();
 
 console.log("Cloned admin user:", {
@@ -130,6 +137,7 @@ console.log("Cloned admin user:", {
 });
 
 // Can also use inherited factory (returns Structa, not UserProfileStructa)
+// Useful when you need Structa-specific methods like rehydrate()
 const genericClone = user.factory.clone({ username: "generic_alice" });
 
 // Use inherited declarative pattern with default serializer
@@ -185,7 +193,10 @@ async function processUser() {
 	)) as ProfileTransform;
 
 	console.log("Pipeline processed user:", {
-		original: { username: testUser.state.username, email: testUser.state.email },
+		original: {
+			username: testUser.state.username,
+			email: testUser.state.email,
+		},
 		processed: { username: processed.username, email: processed.email },
 	});
 }
@@ -193,7 +204,9 @@ async function processUser() {
 processUser();
 
 console.log("\n✓ Custom subclass example demonstrates:");
-console.log("  - Extending AbstractStructa with domain-specific methods");
-console.log("  - Inheriting all patterns (fluent, builder, factory, declarative, pipeline)");
-console.log("  - Overriding factory to return correct subclass type");
+console.log("  - Extending AbstractStructu with domain-specific methods");
+console.log(
+	"  - Inheriting all patterns (fluent, builder, factory, declarative, pipeline)"
+);
+console.log("  - Custom clone() method for type-safe subclass cloning");
 console.log("  - Combining custom methods with inherited patterns");
