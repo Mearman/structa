@@ -5,7 +5,7 @@
 /**
  * Represents a capability that can be applied to enhance an instance at runtime
  */
-export interface Capability<TInstance, TArgs = any, TReturn = any> {
+export interface Capability<TInstance = StructaInstance, TArgs = unknown, TReturn = unknown> {
 	/**
 	 * Applies the capability to the given instance
 	 */
@@ -49,7 +49,7 @@ export interface ValidationCapability {
  * Serialization capability for enriched instances
  */
 export interface SerializationCapability {
-	toJSON(): Record<string, any>;
+	toJSON(): Record<string, unknown>;
 	toString(): string;
 	serialize(): string;
 }
@@ -58,9 +58,9 @@ export interface SerializationCapability {
  * Event handling capability for enriched instances
  */
 export interface EventCapability {
-	on(event: string, handler: (...args: any[]) => void): void;
-	off(event: string, handler?: (...args: any[]) => void): void;
-	emit(event: string, ...args: any[]): void;
+	on(event: string, handler: (...args: unknown[]) => void): void;
+	off(event: string, handler?: (...args: unknown[]) => void): void;
+	emit(event: string, ...args: unknown[]): void;
 }
 
 /**
@@ -68,17 +68,17 @@ export interface EventCapability {
  */
 export interface RunnableCapability<TIn = unknown, TOut = unknown> {
 	run(input: TIn): Promise<TOut> | TOut;
-	withRunner(
-		runner: (input: TIn, state: Readonly<any>) => Promise<TOut> | TOut
+	withRunner<TState = Record<string, unknown>>(
+		runner: (input: TIn, state: Readonly<TState>) => Promise<TOut> | TOut
 	): unknown; // Returns the instance for chaining
 	pipeWithErrorHandling<UOut>(
 		next: RunnableCapability<TOut, UOut>,
 		errorHandler?: (error: Error, input: TIn) => Promise<UOut> | UOut
 	): RunnableCapability<TIn, UOut>;
-	pipeAll<TStages extends readonly RunnableCapability<any, any>[]>(
+	pipeAll<TStages extends readonly RunnableCapability<unknown, unknown>[]>(
 		...stages: TStages
 	): RunnableCapability<TIn, TStages extends readonly [...infer _, infer Last]
-		? Last extends RunnableCapability<any, infer UOut>
+		? Last extends RunnableCapability<unknown, infer UOut>
 			? UOut
 			: never
 		: never>;
@@ -141,13 +141,13 @@ export interface TreeCapability<T = unknown> {
 	delete(path: (string | number)[]): boolean;
 
 	// Tree traversal
-	traverse(visitor: (node: any, path: (string | number)[]) => void): void;
-	find(predicate: (node: any, path: (string | number)[]) => boolean): any;
-	filter(predicate: (node: any, path: (string | number)[]) => boolean): any[];
+	traverse(visitor: (node: TreeNode<T>, path: (string | number)[]) => void): void;
+	find(predicate: (node: TreeNode<T>, path: (string | number)[]) => boolean): Array<{ node: TreeNode<T>; path: (string | number)[] }>;
+	filter(predicate: (node: TreeNode<T>, path: (string | number)[]) => boolean): Array<{ node: TreeNode<T>; path: (string | number)[] }>;
 
 	// Tree manipulation
-	insert(path: (string | number)[], node: any): void;
-	remove(path: (string | number)[]): boolean;
+	insert(path: (string | number)[], node: TreeNode<T>): void;
+	remove(path: (string | number)[]): TreeNode<T> | undefined;
 	move(fromPath: (string | number)[], toPath: (string | number)[]): boolean;
 
 	// Tree analysis
@@ -159,8 +159,8 @@ export interface TreeCapability<T = unknown> {
 	// Tree utilities
 	clone(): TreeCapability<T>;
 	equals(other: TreeCapability<T>): boolean;
-	toArray(): any[];
-	fromArray(array: any[]): void;
+	toArray(): T[];
+	fromArray(array: T[]): void;
 }
 
 /**
@@ -207,8 +207,78 @@ export type PartialExceptCapabilities<T, TCapabilities> = Partial<T> &
  * Type guard to check if an object has been enriched with specific capabilities
  */
 export function hasCapabilities<T, TCapabilities>(
-	obj: any,
+	obj: unknown,
 	capabilities: (keyof TCapabilities)[]
 ): obj is EnrichedWith<T, TCapabilities> {
-	return capabilities.every((cap) => typeof obj[cap] === "function");
+	return isValidCapability<TCapabilities>(obj, capabilities);
+}
+
+/**
+ * Utility types for enhanced type safety
+ */
+
+/**
+ * Constrains instance types for capabilities to ensure they have required properties
+ */
+export type StructaInstance<T = unknown> = T & {
+	readonly kind?: string;
+	state?: unknown;
+	update?: (updater: (state: unknown) => void) => void;
+};
+
+/**
+ * Type-safe state updater function for immutable state mutations
+ */
+export type StateUpdater<TState> = (prevState: Readonly<TState>) => TState;
+
+/**
+ * Typed event handler for event capabilities
+ */
+export type EventHandler<TArgs extends readonly unknown[] = []> = (...args: TArgs) => void;
+
+/**
+ * Tree node structure for hierarchical data
+ */
+export type TreeNode<T = unknown> = {
+	data: T;
+	children: TreeNode<T>[];
+};
+
+/**
+ * Runtime type guards for enhanced type safety
+ */
+
+/**
+ * Type guard to validate instance objects
+ */
+export function isValidInstance<T extends StructaInstance>(
+	obj: unknown
+): obj is T {
+	return (
+		typeof obj === "object" &&
+		obj !== null &&
+		(typeof (obj as any).kind === "string" || (obj as any).kind === undefined) &&
+		((obj as any).state === undefined || typeof (obj as any).state === "object")
+	);
+}
+
+/**
+ * Type guard to validate state objects
+ */
+export function isValidState<TState extends Record<string, unknown>>(
+	obj: unknown
+): obj is TState {
+	return typeof obj === "object" && obj !== null;
+}
+
+/**
+ * Type guard to validate capability objects
+ */
+export function isValidCapability<TCapability>(
+	obj: unknown,
+	requiredMethods: (keyof TCapability)[]
+): obj is TCapability {
+	if (typeof obj !== "object" || obj === null) return false;
+
+	return requiredMethods.every((method) => typeof (obj as any)[method] === "function");
 }

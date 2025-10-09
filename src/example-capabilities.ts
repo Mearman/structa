@@ -6,6 +6,7 @@ import type {
 	SerializationCapability,
 	ValidationCapability,
 } from "./capabilities";
+import type { StructaInstance } from "./capabilities/core";
 
 /**
  * Example capability implementations for common use cases
@@ -15,11 +16,11 @@ import type {
  * Logging capability implementation
  */
 export class LoggingCapabilityImpl
-	implements Capability<any, void, LoggingCapability>
+	implements Capability<StructaInstance, void, LoggingCapability>
 {
 	readonly name = "logging";
 
-	apply(instance: any): LoggingCapability {
+	apply(instance: StructaInstance): LoggingCapability {
 		return {
 			log: (
 				message: string,
@@ -55,16 +56,16 @@ export class LoggingCapabilityImpl
  * Validation capability implementation
  */
 export class ValidationCapabilityImpl
-	implements Capability<any, void, ValidationCapability>
+	implements Capability<StructaInstance, void, ValidationCapability>
 {
 	readonly name = "validation";
 
-	private validators = new Map<string, (value: any) => string | null>();
+	private validators = new Map<string, (value: unknown) => string | null>();
 
 	/**
 	 * Add a validation rule
 	 */
-	addValidator(key: string, validator: (value: any) => string | null): this {
+	addValidator(key: string, validator: (value: unknown) => string | null): this {
 		this.validators.set(key, validator);
 		return this;
 	}
@@ -77,11 +78,11 @@ export class ValidationCapabilityImpl
 		return this;
 	}
 
-	apply(instance: any): ValidationCapability {
+	apply(instance: StructaInstance): ValidationCapability {
 		const self = this;
 		const getValidationErrors = (): string[] => {
 			const errors: string[] = [];
-			const state = instance.state || instance;
+			const state = (instance.state || instance) as Record<string, unknown>;
 
 			for (const [key, validator] of self.validators) {
 				try {
@@ -114,8 +115,8 @@ export class ValidationCapabilityImpl
  * Caching capability implementation
  */
 export interface CachingCapability {
-	set(key: string, value: any, ttl?: number): void;
-	get<T = any>(key: string): T | undefined;
+	set(key: string, value: unknown, ttl?: number): void;
+	get<T = unknown>(key: string): T | undefined;
 	has(key: string): boolean;
 	delete(key: string): boolean;
 	clear(): void;
@@ -123,13 +124,13 @@ export interface CachingCapability {
 }
 
 export class CachingCapabilityImpl
-	implements Capability<any, void, CachingCapability>
+	implements Capability<StructaInstance, void, CachingCapability>
 {
 	readonly name = "caching";
 
-	private cache = new Map<string, { value: any; expires?: number }>();
+	private cache = new Map<string, { value: unknown; expires?: number }>();
 
-	apply(instance: any): CachingCapability {
+	apply(instance: StructaInstance): CachingCapability {
 		const self = this;
 		return {
 			set: (key: string, value: any, ttl?: number): void => {
@@ -181,11 +182,11 @@ export class CachingCapabilityImpl
  * Serialization capability implementation
  */
 export class SerializationCapabilityImpl
-	implements Capability<any, void, SerializationCapability>
+	implements Capability<StructaInstance, void, SerializationCapability>
 {
 	readonly name = "serialization";
 
-	apply(instance: any): SerializationCapability {
+	apply(instance: StructaInstance): SerializationCapability {
 		return {
 			toJSON: (): Record<string, any> => {
 				const state = instance.state || instance;
@@ -210,22 +211,22 @@ export class SerializationCapabilityImpl
  * Event handling capability implementation
  */
 export class EventCapabilityImpl
-	implements Capability<any, void, EventCapability>
+	implements Capability<StructaInstance, void, EventCapability>
 {
 	readonly name = "events";
 
-	private events = new Map<string, Set<(...args: any[]) => void>>();
+	private events = new Map<string, Set<(...args: unknown[]) => void>>();
 
-	apply(instance: any): EventCapability {
+	apply(instance: StructaInstance): EventCapability {
 		const self = this;
 		return {
-			on: (event: string, handler: (...args: any[]) => void): void => {
+			on: (event: string, handler: (...args: unknown[]) => void): void => {
 				if (!self.events.has(event)) {
 					self.events.set(event, new Set());
 				}
 				self.events.get(event)!.add(handler);
 			},
-			off: (event: string, handler?: (...args: any[]) => void): void => {
+			off: (event: string, handler?: (...args: unknown[]) => void): void => {
 				if (!self.events.has(event)) return;
 
 				if (handler) {
@@ -234,7 +235,7 @@ export class EventCapabilityImpl
 					self.events.delete(event);
 				}
 			},
-			emit: (event: string, ...args: any[]): void => {
+			emit: (event: string, ...args: unknown[]): void => {
 				const handlers = self.events.get(event);
 				if (!handlers) return;
 
@@ -257,19 +258,19 @@ export class EventCapabilityImpl
  * Observable capability for reactive state changes
  */
 export interface ObservableCapability {
-	subscribe(callback: (newState: any, oldState: any) => void): () => void;
+	subscribe(callback: (newState: unknown, oldState: unknown) => void): () => void;
 	notify(): void;
 }
 
 export class ObservableCapabilityImpl
-	implements Capability<any, void, ObservableCapability>
+	implements Capability<StructaInstance, void, ObservableCapability>
 {
 	readonly name = "observable";
 
-	private subscribers = new Set<(newState: any, oldState: any) => void>();
-	private lastState: any;
+	private subscribers = new Set<(newState: unknown, oldState: unknown) => void>();
+	private lastState: unknown;
 
-	apply(instance: any): ObservableCapability {
+	apply(instance: StructaInstance): ObservableCapability {
 		const self = this;
 
 		// Initialize lastState with the current state when the capability is first applied
@@ -318,13 +319,13 @@ export interface TimingCapability {
 }
 
 export class TimingCapabilityImpl
-	implements Capability<any, void, TimingCapability>
+	implements Capability<StructaInstance, void, TimingCapability>
 {
 	readonly name = "timing";
 
 	private timers = new Map<string, number>();
 
-	apply(instance: any): TimingCapability {
+	apply(instance: StructaInstance): TimingCapability {
 		const self = this;
 		return {
 			startTimer: (label: string): void => {
