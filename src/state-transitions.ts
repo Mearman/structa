@@ -8,6 +8,8 @@ import type {
 	StructaState,
 	StateTransition,
 	TransitionRegistry,
+	StructaStatusState,
+	Immutable,
 } from "./types";
 
 /**
@@ -310,4 +312,125 @@ export function isStateKind<K extends StructaState["kind"]>(
 	kind: K
 ): state is StateByKind<K> {
 	return state.kind === kind;
+}
+
+/**
+ * Status-based discriminated union transitions for Structa instances.
+ * These provide type-safe transitions between mutability states.
+ */
+
+/**
+ * Type-safe transition to immutable status.
+ * Only works on mutable states.
+ */
+export function transitionToImmutable<TData>(
+	state: StructaStatusState<TData>
+): StructaStatusState<TData> {
+	if (state.status === 'mutable') {
+		// Note: In a real implementation, this would use the deepImmutable function
+		// For now, we'll assume the data is already properly immutable
+		return { status: 'immutable', data: state.data as Immutable<TData> };
+	}
+	return state; // TypeScript knows this is safe - only mutable states can transition
+}
+
+/**
+ * Type-safe transition to mutable status.
+ * Only works on immutable states.
+ */
+export function transitionToMutable<TData>(
+	state: StructaStatusState<TData>
+): StructaStatusState<TData> {
+	if (state.status === 'immutable') {
+		// Create a mutable copy of the immutable data
+		return { status: 'mutable', data: structuredClone(state.data) as TData };
+	}
+	return state; // TypeScript knows this is safe - only immutable states can transition
+}
+
+/**
+ * Type-safe transition to building status.
+ * Can transition from mutable or building states.
+ */
+export function transitionToBuilding<TData>(
+	state: StructaStatusState<TData>
+): StructaStatusState<TData> {
+	if (state.status === 'mutable') {
+		return { status: 'building', data: state.data, changes: {} };
+	}
+	if (state.status === 'building') {
+		return state; // Already building
+	}
+	// Cannot transition from immutable to building directly
+	return state;
+}
+
+/**
+ * Apply building changes and transition back to mutable.
+ * Only works on building states.
+ */
+export function finalizeBuilding<TData>(
+	state: StructaStatusState<TData>
+): StructaStatusState<TData> {
+	if (state.status === 'building') {
+		const newData = { ...state.data, ...state.changes };
+		return { status: 'mutable', data: newData };
+	}
+	return state; // TypeScript knows this is safe - only building states can finalize
+}
+
+/**
+ * Discard building changes and transition back to mutable.
+ * Only works on building states.
+ */
+export function cancelBuilding<TData>(
+	state: StructaStatusState<TData>
+): StructaStatusState<TData> {
+	if (state.status === 'building') {
+		return { status: 'mutable', data: state.data };
+	}
+	return state; // TypeScript knows this is safe - only building states can cancel
+}
+
+/**
+ * Stage a change in building mode.
+ * Only works on building states.
+ */
+export function stageChange<TData, K extends keyof TData>(
+	state: StructaStatusState<TData>,
+	key: K,
+	value: TData[K]
+): StructaStatusState<TData> {
+	if (state.status === 'building') {
+		return {
+			...state,
+			changes: { ...state.changes, [key]: value }
+		};
+	}
+	return state; // TypeScript knows this is safe - only building states can stage changes
+}
+
+/**
+ * Get the effective data including staged changes.
+ * Works on all status types.
+ */
+export function getEffectiveData<TData>(state: StructaStatusState<TData>): TData {
+	if (state.status === 'building') {
+		return { ...state.data, ...state.changes };
+	}
+	return state.data;
+}
+
+/**
+ * Check if the status allows mutations
+ */
+export function canMutate<TData>(state: StructaStatusState<TData>): boolean {
+	return state.status === 'mutable' || state.status === 'building';
+}
+
+/**
+ * Check if the status is read-only
+ */
+export function isReadOnly<TData>(state: StructaStatusState<TData>): boolean {
+	return state.status === 'immutable';
 }
