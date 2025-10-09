@@ -2,6 +2,14 @@
 import type { Immutable, Runnable, Serialiser } from "./types";
 
 /**
+ * Default JSON serializer using structuredClone for parsing.
+ */
+export const defaultSerializer = <TState>(): Serialiser<TState> => ({
+	toJSON: (state: Readonly<TState>) => JSON.parse(JSON.stringify(state)),
+	fromJSON: (blob: unknown) => structuredClone(blob) as TState,
+});
+
+/**
  * AbstractStructu — domain-agnostic base with all patterns as methods.
  * Subclasses inherit fluent, builder, factory, declarative, and pipeline.
  */
@@ -9,10 +17,12 @@ export abstract class AbstractStructu<TState, TIn = unknown, TOut = unknown> {
 	public readonly kind: string;
 	protected _state: TState;
 	protected _runner?: (input: TIn) => Promise<TOut> | TOut;
+	protected _serializer: Serialiser<TState>;
 
-	constructor(kind: string, initial: TState) {
+	constructor(kind: string, initial: TState, serializer?: Serialiser<TState>) {
 		this.kind = kind;
 		this._state = initial;
+		this._serializer = serializer ?? defaultSerializer<TState>();
 	}
 
 	get state(): Readonly<TState> {
@@ -82,7 +92,8 @@ export abstract class AbstractStructu<TState, TIn = unknown, TOut = unknown> {
 				return new Structa<TState, TIn, TOut>(
 					self.kind,
 					next,
-					self._runner
+					self._runner,
+					self._serializer
 				);
 			},
 			fork(patch?: Partial<TState>): Structa<TState, TIn, TOut> {
@@ -92,18 +103,20 @@ export abstract class AbstractStructu<TState, TIn = unknown, TOut = unknown> {
 	}
 
 	// ---------- Declarative Pattern ----------
-	declarative(serializer: Serialiser<TState>) {
+	declarative(serializer?: Serialiser<TState>) {
 		const self = this;
+		const ser = serializer ?? self._serializer;
 		return {
 			toJSON(): unknown {
-				return serializer.toJSON(self.state);
+				return ser.toJSON(self.state);
 			},
 			fromJSON(blob: unknown): Structa<TState, TIn, TOut> {
-				const next = serializer.fromJSON(blob);
+				const next = ser.fromJSON(blob);
 				return new Structa<TState, TIn, TOut>(
 					self.kind,
 					next,
-					self._runner
+					self._runner,
+					ser
 				);
 			},
 		};
@@ -150,9 +163,10 @@ export class Structa<
 	constructor(
 		kind: string,
 		initial: TState,
-		runner?: (input: TIn, state: Readonly<TState>) => Promise<TOut> | TOut
+		runner?: (input: TIn, state: Readonly<TState>) => Promise<TOut> | TOut,
+		serializer?: Serialiser<TState>
 	) {
-		super(kind, initial);
+		super(kind, initial, serializer);
 		if (runner) {
 			this._runner = (input: TIn) => runner(input, this.state);
 			this.run = this._runner;
@@ -170,14 +184,16 @@ export class Structa<
 	static fromSerialised<TState, TIn = unknown, TOut = unknown>(
 		kind: string,
 		blob: unknown,
-		serializer: Serialiser<TState>
+		serializer?: Serialiser<TState>
 	): Structa<TState, TIn, TOut> {
-		const state = serializer.fromJSON(blob);
-		return new Structa<TState, TIn, TOut>(kind, state);
+		const ser = serializer ?? defaultSerializer<TState>();
+		const state = ser.fromJSON(blob);
+		return new Structa<TState, TIn, TOut>(kind, state, undefined, ser);
 	}
 
-	rehydrate(blob: unknown, serializer: Serialiser<TState>): this {
-		const next = serializer.fromJSON(blob);
+	rehydrate(blob: unknown, serializer?: Serialiser<TState>): this {
+		const ser = serializer ?? this._serializer;
+		const next = ser.fromJSON(blob);
 		this._state = next;
 		return this;
 	}
@@ -186,8 +202,9 @@ export class Structa<
 	static of<TState, TIn = unknown, TOut = unknown>(
 		kind: string,
 		initial: TState,
-		runner?: (input: TIn, state: Readonly<TState>) => Promise<TOut> | TOut
+		runner?: (input: TIn, state: Readonly<TState>) => Promise<TOut> | TOut,
+		serializer?: Serialiser<TState>
 	): Structa<TState, TIn, TOut> {
-		return new Structa(kind, initial, runner);
+		return new Structa(kind, initial, runner, serializer);
 	}
 }
