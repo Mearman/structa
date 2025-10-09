@@ -64,6 +64,93 @@ export interface EventCapability {
 }
 
 /**
+ * Runnable capability for executing operations with input/output
+ */
+export interface RunnableCapability<TIn = unknown, TOut = unknown> {
+	run(input: TIn): Promise<TOut> | TOut;
+	withRunner(
+		runner: (input: TIn, state: Readonly<any>) => Promise<TOut> | TOut
+	): unknown; // Returns the instance for chaining
+	pipeWithErrorHandling<UOut>(
+		next: RunnableCapability<TOut, UOut>,
+		errorHandler?: (error: Error, input: TIn) => Promise<UOut> | UOut
+	): RunnableCapability<TIn, UOut>;
+}
+
+/**
+ * Graph capability for graph operations on enriched instances
+ */
+export interface GraphCapability<TNode = string, TEdge = unknown> {
+	// Node and edge management
+	addNode(node: TNode): void;
+	removeNode(node: TNode): void;
+	addEdge(from: TNode, to: TNode, data?: TEdge): void;
+	removeEdge(from: TNode, to: TNode): void;
+
+	// Graph queries
+	getNeighbors(node: TNode): TNode[];
+	getOutgoingNeighbors(node: TNode): TNode[];
+	getIncomingNeighbors(node: TNode): TNode[];
+	hasEdge(from: TNode, to: TNode): boolean;
+	getEdgeData(from: TNode, to: TNode): TEdge | undefined;
+
+	// Traversal algorithms
+	bfs(start: TNode, target: TNode): TNode[] | null;
+	dfs(start: TNode, target: TNode): TNode[] | null;
+	findAllPaths(start: TNode, target: TNode, maxDepth?: number): TNode[][];
+
+	// Graph analysis
+	hasCycles(): boolean;
+	getCycles(): TNode[][];
+	topologicalSort(): TNode[] | null;
+	getStats(): {
+		nodeCount: number;
+		edgeCount: number;
+		hasCycles: boolean;
+		isDirected: boolean;
+		isConnected: boolean;
+		density: number;
+	};
+
+	// Cycle-safe serialization
+	toJSON(): unknown;
+	fromJSON?(blob: unknown): GraphCapability<TNode, TEdge>;
+}
+
+/**
+ * Tree capability for hierarchical tree operations on enriched instances
+ */
+export interface TreeCapability<T = unknown> {
+	// Path-based operations
+	get(path: (string | number)[]): T | undefined;
+	set(path: (string | number)[], value: T): void;
+	has(path: (string | number)[]): boolean;
+	delete(path: (string | number)[]): boolean;
+
+	// Tree traversal
+	traverse(visitor: (node: any, path: (string | number)[]) => void): void;
+	find(predicate: (node: any, path: (string | number)[]) => boolean): any;
+	filter(predicate: (node: any, path: (string | number)[]) => boolean): any[];
+
+	// Tree manipulation
+	insert(path: (string | number)[], node: any): void;
+	remove(path: (string | number)[]): boolean;
+	move(fromPath: (string | number)[], toPath: (string | number)[]): boolean;
+
+	// Tree analysis
+	depth(): number;
+	size(): number;
+	height(): number;
+	isBalanced(): boolean;
+
+	// Tree utilities
+	clone(): TreeCapability<T>;
+	equals(other: TreeCapability<T>): boolean;
+	toArray(): any[];
+	fromArray(array: any[]): void;
+}
+
+/**
  * Helper types for method signature inference
  */
 

@@ -2,7 +2,6 @@
 export * from "./capabilities";
 export * from "./capability-registry";
 export * from "./enriched-structa";
-export * from "./example-capabilities";
 export * from "./structa";
 export * from "./types";
 
