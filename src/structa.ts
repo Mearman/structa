@@ -2,7 +2,18 @@
 import { capabilityRegistry } from "./capability-registry";
 import { EnrichedStructa, enrichedStructa } from "./enriched-structa";
 import { runnableCapability, RunnableCapability } from "./capabilities/index";
-import type { Immutable, Serialiser, StructaState, StateByKind, StateTransition, TransitionRegistry } from "./types";
+import type { Immutable, Serialiser, StructaState, StateByKind, StateTransition, TransitionRegistry, StructaStatusState } from "./types";
+import {
+	transitionToImmutable,
+	transitionToMutable,
+	transitionToBuilding,
+	finalizeBuilding,
+	cancelBuilding,
+	stageChange,
+	getEffectiveData,
+	canMutate,
+	isReadOnly
+} from "./state-transitions";
 
 /**
  * Deep immutability helper that uses Proxy to actively prevent mutations.
@@ -77,6 +88,8 @@ export class Structa<TState = Record<string, unknown>> {
 	/** When true this instance prefers immutable operations (operations return clones) */
 	protected _immutable?: boolean;
 	protected _serializer: Serialiser<TState>;
+	/** Discriminated union status for type-safe state transitions */
+	protected _statusState: StructaStatusState<TState>;
 
 
 
@@ -88,6 +101,8 @@ export class Structa<TState = Record<string, unknown>> {
 		this.kind = kind;
 		this._state = initial;
 		this._serializer = serializer ?? defaultSerializer<TState>();
+		// Initialize with mutable status by default
+		this._statusState = { status: 'mutable', data: initial };
 	}
 
 	/** Create a shallow clone of this instance. */
@@ -100,6 +115,8 @@ export class Structa<TState = Record<string, unknown>> {
 		) as unknown as this;
 		// preserve immutable flag
 		(cloned as any)._immutable = !!(this as any)._immutable;
+		// preserve status state
+		(cloned as any)._statusState = structuredClone(this._statusState);
 		return cloned;
 	}
 
@@ -214,6 +231,66 @@ export class Structa<TState = Record<string, unknown>> {
 	merge(patch: Partial<TState>): Immutable<TState> {
 		const merged = { ...structuredClone(this._state), ...patch };
 		return deepImmutable(merged);
+	}
+
+	// ---------- Discriminated Union Status Methods ----------
+
+	/** Get the current discriminated union status state */
+	get statusState(): StructaStatusState<TState> {
+		return this._statusState;
+	}
+
+	/** Check if the current status allows mutations */
+	canMutate(): boolean {
+		return canMutate(this._statusState);
+	}
+
+	/** Check if the current status is read-only */
+	isReadOnly(): boolean {
+		return isReadOnly(this._statusState);
+	}
+
+	/** Transition to immutable status (type-safe) */
+	asImmutableDiscriminated(): this {
+		this._statusState = transitionToImmutable(this._statusState);
+		return this;
+	}
+
+	/** Transition to mutable status (type-safe) */
+	asMutableDiscriminated(): this {
+		this._statusState = transitionToMutable(this._statusState);
+		return this;
+	}
+
+	/** Transition to building status (type-safe) */
+	asBuilding(): this {
+		this._statusState = transitionToBuilding(this._statusState);
+		return this;
+	}
+
+	/** Stage a change in building mode (type-safe) */
+	stageChange<K extends keyof TState>(key: K, value: TState[K]): this {
+		this._statusState = stageChange(this._statusState, key, value);
+		return this;
+	}
+
+	/** Finalize building changes and return to mutable (type-safe) */
+	finalizeBuilding(): this {
+		this._statusState = finalizeBuilding(this._statusState);
+		// Update the actual state with the effective data
+		this._state = getEffectiveData(this._statusState);
+		return this;
+	}
+
+	/** Cancel building changes and return to mutable (type-safe) */
+	cancelBuilding(): this {
+		this._statusState = cancelBuilding(this._statusState);
+		return this;
+	}
+
+	/** Get effective data including any staged building changes */
+	getEffectiveData(): TState {
+		return getEffectiveData(this._statusState);
 	}
 
 	// ---------- Enrichment Pattern ----------
