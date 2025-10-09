@@ -227,6 +227,31 @@ export type StructaInstance<T = unknown> = T & {
 };
 
 /**
+ * More specific constraint for Structa-like instances that capabilities can work with
+ */
+export type CapabilityCompatibleInstance<TState = unknown> = {
+	readonly kind: string;
+	state: Readonly<TState>;
+	update: (updater: (draft: TState) => void) => unknown;
+} & Record<string, unknown>;
+
+/**
+ * Utility type to extract state type from a capability-compatible instance
+ */
+export type StateOf<TInstance> = TInstance extends CapabilityCompatibleInstance<infer TState>
+	? TState
+	: unknown;
+
+/**
+ * Utility type to ensure a capability works with properly typed instances
+ */
+export type TypedCapability<
+	TInstance extends CapabilityCompatibleInstance<any>,
+	TArgs = unknown,
+	TReturn = unknown
+> = Capability<TInstance, TArgs, TReturn>;
+
+/**
  * Type-safe state updater function for immutable state mutations
  */
 export type StateUpdater<TState> = (prevState: Readonly<TState>) => TState;
@@ -237,11 +262,55 @@ export type StateUpdater<TState> = (prevState: Readonly<TState>) => TState;
 export type EventHandler<TArgs extends readonly unknown[] = []> = (...args: TArgs) => void;
 
 /**
+ * Tree state structure that capabilities expect
+ */
+export type TreeState<T = unknown> = {
+	data: T;
+	children: TreeNode<T>[];
+};
+
+/**
  * Tree node structure for hierarchical data
  */
 export type TreeNode<T = unknown> = {
 	data: T;
 	children: TreeNode<T>[];
+};
+
+/**
+ * Utility type for tree paths (arrays of strings or numbers)
+ */
+export type TreePath = (string | number)[];
+
+/**
+ * Utility type for tree visitor functions
+ */
+export type TreeVisitor<T> = (node: TreeNode<T>, path: TreePath) => void;
+
+/**
+ * Utility type for tree predicate functions
+ */
+export type TreePredicate<T> = (node: TreeNode<T>, path: TreePath) => boolean;
+
+/**
+ * Utility type for tree find results
+ */
+export type TreeFindResult<T> = {
+	node: TreeNode<T>;
+	path: TreePath;
+};
+
+/**
+ * Utility type for tree operations that return nodes
+ */
+export type TreeOperationResult<T> = TreeNode<T> | undefined;
+
+/**
+ * Utility type for tree array operations
+ */
+export type TreeArrayOperation<T> = {
+	toArray: () => T[];
+	fromArray: (array: T[]) => void;
 };
 
 /**
