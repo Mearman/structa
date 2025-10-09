@@ -6,6 +6,28 @@ export * from "./structa";
 export * from "./state-transitions";
 export * from "./types";
 
+// Status-based discriminated union exports
+export type {
+	StructaStatusState,
+} from "./types";
+export {
+	isStructaStatusState,
+	isMutableStatus,
+	isImmutableStatus,
+	isBuildingStatus,
+} from "./types";
+export {
+	transitionToImmutable,
+	transitionToMutable,
+	transitionToBuilding,
+	finalizeBuilding,
+	cancelBuilding,
+	stageChange,
+	getEffectiveData,
+	canMutate,
+	isReadOnly,
+} from "./state-transitions";
+
 // Specialized classes
 export { GraphStructa as Graph, GraphStructa } from "./graph-structa";
 export { TreeStructa as Tree, TreeStructa } from "./tree-structa";
