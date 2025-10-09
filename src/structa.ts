@@ -1,5 +1,5 @@
-// src/structu.ts
-import type { Immutable, Runnable, Serialiser } from "./types";
+// src/structa.ts
+import type { Immutable, Serialiser } from "./types";
 
 /**
  * Deep immutability helper that uses Proxy to actively prevent mutations.
@@ -38,7 +38,9 @@ function deepImmutable<T>(obj: T, path = "state"): Immutable<T> {
 	return new Proxy(obj, {
 		set(_target, prop) {
 			throw new TypeError(
-				`Cannot assign to read-only property '${String(prop)}' of ${path}`
+				`Cannot assign to read-only property '${String(
+					prop
+				)}' of ${path}`
 			);
 		},
 		deleteProperty(_target, prop) {
@@ -63,25 +65,38 @@ export const defaultSerializer = <TState>(): Serialiser<TState> => ({
 });
 
 /**
- * AbstractStructa — domain-agnostic base with all patterns as methods.
- * Subclasses inherit fluent, builder, factory, declarative, and pipeline.
+ * Structa — universal composable unit with core functionality.
+ * Provides state management, immutability, and multiple construction patterns.
  */
-export abstract class AbstractStructa<TState, TIn = unknown, TOut = unknown> {
+export class Structa<TState = Record<string, unknown>> {
 	public readonly kind: string;
 	protected _state: TState;
 	/** When true this instance prefers immutable operations (operations return clones) */
 	protected _immutable?: boolean;
-	protected _runner?: (input: TIn) => Promise<TOut> | TOut;
 	protected _serializer: Serialiser<TState>;
 
-	constructor(kind: string, initial: TState, serializer?: Serialiser<TState>) {
+	constructor(
+		kind: string,
+		initial: TState,
+		serializer?: Serialiser<TState>
+	) {
 		this.kind = kind;
 		this._state = initial;
 		this._serializer = serializer ?? defaultSerializer<TState>();
 	}
 
-	/** Create a shallow clone of this instance. Subclasses should override when they need custom cloning. */
-	protected abstract clone(): this;
+	/** Create a shallow clone of this instance. */
+	protected clone(): this {
+		const copyState = structuredClone(this._state) as TState;
+		const cloned = new Structa<TState>(
+			this.kind,
+			copyState,
+			this._serializer
+		) as unknown as this;
+		// preserve immutable flag
+		(cloned as any)._immutable = !!(this as any)._immutable;
+		return cloned;
+	}
 
 	/** Decide whether operations should produce a new instance or mutate this one. */
 	protected isImmutable(): boolean {
@@ -94,12 +109,15 @@ export abstract class AbstractStructa<TState, TIn = unknown, TOut = unknown> {
 	}
 
 	/** Universal transform that sets a single property and respects immutable mode. */
-	transform<K extends keyof TState>(key: K, value: TState[K], forceImmutable?: boolean): this {
+	transform<K extends keyof TState>(
+		key: K,
+		value: TState[K],
+		forceImmutable?: boolean
+	): this {
 		const shouldClone = forceImmutable ?? this.isImmutable();
 		if (shouldClone) {
 			const t = this.clone();
-			// Use update on clone to preserve any subclass behaviour
-			(t as unknown as AbstractStructa<TState, TIn, TOut>).update((s) => {
+			t.update((s) => {
 				(s as any)[key as string] = value;
 			});
 			return t;
@@ -161,7 +179,7 @@ export abstract class AbstractStructa<TState, TIn = unknown, TOut = unknown> {
 				});
 				return this;
 			},
-			done(): AbstractStructa<TState, TIn, TOut> {
+			done(): Structa<TState> {
 				return self;
 			},
 		};
@@ -197,27 +215,17 @@ export abstract class AbstractStructa<TState, TIn = unknown, TOut = unknown> {
 	}
 
 	// ---------- Factory Pattern ----------
-	/**
-	 * Returns a light factory with clone/fork methods.
-	 * Default implementation produces a new `Structa` instance.
-	 * Subclasses can override by shadowing this getter if needed.
-	 */
 	get factory() {
 		const self = this;
 		return {
-			clone(patch?: Partial<TState>): Structa<TState, TIn, TOut> {
+			clone(patch?: Partial<TState>): Structa<TState> {
 				const next: TState = {
 					...structuredClone(self._state),
 					...(patch ?? {}),
 				};
-				return new Structa<TState, TIn, TOut>(
-					self.kind,
-					next,
-					self._runner,
-					self._serializer
-				);
+				return new Structa<TState>(self.kind, next, self._serializer);
 			},
-			fork(patch?: Partial<TState>): Structa<TState, TIn, TOut> {
+			fork(patch?: Partial<TState>): Structa<TState> {
 				return this.clone(patch);
 			},
 		};
@@ -231,99 +239,22 @@ export abstract class AbstractStructa<TState, TIn = unknown, TOut = unknown> {
 			toJSON(): unknown {
 				return ser.toJSON(self.state);
 			},
-			fromJSON(blob: unknown): Structa<TState, TIn, TOut> {
+			fromJSON(blob: unknown): Structa<TState> {
 				const next = ser.fromJSON(blob);
-				return new Structa<TState, TIn, TOut>(
-					self.kind,
-					next,
-					self._runner,
-					ser
-				);
+				return new Structa<TState>(self.kind, next, ser);
 			},
 		};
 	}
 
-	// ---------- Pipeline / Compositional Pattern ----------
-	/**
-	 * Compose `this` (must be Runnable) with `next` (Runnable) to create a pipeline.
-	 * The returned Structa is Runnable from `TIn` to `UOut`.
-	 */
-	pipe<UOut>(
-		next: AbstractStructa<unknown, TOut, UOut> & Runnable<TOut, UOut>
-	): Structa<{}, TIn, UOut> & Runnable<TIn, UOut> {
-		const self = this as AbstractStructa<TState, TIn, TOut> &
-			Runnable<TIn, TOut>;
-		const composed = new Structa<{}, TIn, UOut>(
-			`${self.kind}|>${next.kind}`,
-			{},
-			async (input: TIn, _state: Readonly<{}>) => {
-				const mid = await self.run(input);
-				return next.run(mid);
-			}
-		);
-		// composed is Runnable by construction
-		return composed;
-	}
-
-	// Optional execution hook for Runnable units
-	run?(input: TIn): Promise<TOut> | TOut;
-}
-
-/**
- * Structa — concrete, directly usable class (no subclassing required).
- * Adds runner support and convenience static constructors.
- */
-export class Structa<
-		TState = Record<string, unknown>,
-		TIn = unknown,
-		TOut = unknown
-	>
-	extends AbstractStructa<TState, TIn, TOut>
-	implements Runnable<TIn, TOut>
-{
-	constructor(
-		kind: string,
-		initial: TState,
-		runner?: (input: TIn, state: Readonly<TState>) => Promise<TOut> | TOut,
-		serializer?: Serialiser<TState>
-	) {
-		super(kind, initial, serializer);
-		if (runner) {
-			this._runner = (input: TIn) => runner(input, this.state);
-			this.run = this._runner;
-		}
-	}
-
-	/** Shallow clone preserving state, runner and serializer. */
-	protected clone(): this {
-		const copyState = structuredClone(this._state) as TState;
-		const cloned = new Structa<TState, TIn, TOut>(
-			this.kind,
-			copyState,
-			this._runner ? (input: TIn) => this._runner!(input) : undefined,
-			this._serializer
-		) as unknown as this;
-		// preserve immutable flag
-		(cloned as any)._immutable = !!(this as any)._immutable;
-		return cloned;
-	}
-
-	run(input: TIn): Promise<TOut> | TOut {
-		if (!this._runner) {
-			throw new Error(`Structa "${this.kind}" has no runner`);
-		}
-		return this._runner(input);
-	}
-
 	// ---- Serialised construction helpers ----
-	static fromSerialised<TState, TIn = unknown, TOut = unknown>(
+	static fromSerialised<TState>(
 		kind: string,
 		blob: unknown,
 		serializer?: Serialiser<TState>
-	): Structa<TState, TIn, TOut> {
+	): Structa<TState> {
 		const ser = serializer ?? defaultSerializer<TState>();
 		const state = ser.fromJSON(blob);
-		return new Structa<TState, TIn, TOut>(kind, state, undefined, ser);
+		return new Structa<TState>(kind, state, ser);
 	}
 
 	rehydrate(blob: unknown, serializer?: Serialiser<TState>): this {
@@ -334,12 +265,209 @@ export class Structa<
 	}
 
 	// ---- Tiny convenience factory ----
-	static of<TState, TIn = unknown, TOut = unknown>(
+	static of<TState>(
+		kind: string,
+		initial: TState,
+		serializer?: Serialiser<TState>
+	): Structa<TState> {
+		return new Structa(kind, initial, serializer);
+	}
+}
+
+/**
+ * RunnableStructa — extends Structa with enhanced execution capabilities.
+ * Adds withRunner method, improved error handling in pipelines, and execution utilities.
+ */
+export class RunnableStructa<
+	TState = Record<string, unknown>,
+	TIn = unknown,
+	TOut = unknown
+> extends Structa<TState> {
+	protected _runner?: (input: TIn) => Promise<TOut> | TOut;
+
+	constructor(
 		kind: string,
 		initial: TState,
 		runner?: (input: TIn, state: Readonly<TState>) => Promise<TOut> | TOut,
 		serializer?: Serialiser<TState>
-	): Structa<TState, TIn, TOut> {
-		return new Structa(kind, initial, runner, serializer);
+	) {
+		super(kind, initial, serializer);
+		if (runner) {
+			this._runner = (input: TIn) => runner(input, this.state);
+		}
+	}
+
+	/** Clone method that preserves RunnableStructa type and runner. */
+	protected clone(): this {
+		const copyState = structuredClone(this._state) as TState;
+		const cloned = new RunnableStructa<TState, TIn, TOut>(
+			this.kind,
+			copyState,
+			this._runner
+				? (input: TIn, state: Readonly<TState>) => this._runner!(input)
+				: undefined,
+			this._serializer
+		) as unknown as this;
+		// preserve immutable flag
+		(cloned as any)._immutable = !!(this as any)._immutable;
+		return cloned;
+	}
+
+	/** Create a new RunnableStructa with a runner function. */
+	withRunner(
+		runner: (input: TIn, state: Readonly<TState>) => Promise<TOut> | TOut
+	): RunnableStructa<TState, TIn, TOut> {
+		const cloned = this.clone() as RunnableStructa<TState, TIn, TOut>;
+		cloned._runner = (input: TIn) => runner(input, cloned.state);
+		return cloned;
+	}
+
+	/** Enhanced run method with error context. */
+	run(input: TIn): Promise<TOut> | TOut {
+		if (!this._runner) {
+			throw new Error(
+				`RunnableStructa "${this.kind}" has no runner configured. Use withRunner() to add one.`
+			);
+		}
+
+		try {
+			const result = this._runner(input);
+			// If result is a Promise, wrap it with error handling
+			if (result instanceof Promise) {
+				return result.catch((error) => {
+					const enhancedError = new Error(
+						`Execution failed in "${this.kind}": ${
+							error instanceof Error
+								? error.message
+								: String(error)
+						}`
+					);
+					(enhancedError as any).cause = error;
+					throw enhancedError;
+				});
+			}
+			return result;
+		} catch (error) {
+			// Enhance error with context for sync errors
+			const enhancedError = new Error(
+				`Execution failed in "${this.kind}": ${
+					error instanceof Error ? error.message : String(error)
+				}`
+			);
+			(enhancedError as any).cause = error;
+			throw enhancedError;
+		}
+	}
+
+	/**
+	 * Compose this RunnableStructa with another Runnable, creating a pipeline with error handling.
+	 * Errors from the first step are caught and can be handled by an optional error handler.
+	 */
+	pipeWithErrorHandling<UOut>(
+		next: RunnableStructa<unknown, TOut, UOut>,
+		errorHandler?: (error: Error, input: TIn) => Promise<UOut> | UOut
+	): RunnableStructa<{}, TIn, UOut> {
+		const self = this;
+		const composed = new RunnableStructa<{}, TIn, UOut>(
+			`${this.kind}|>${next.kind}`,
+			{},
+			async (input: TIn, _state: Readonly<{}>) => {
+				try {
+					const mid = await self.run(input);
+					return await next.run(mid);
+				} catch (error) {
+					if (errorHandler) {
+						return await errorHandler(error as Error, input);
+					}
+					throw error; // Re-throw if no error handler
+				}
+			}
+		);
+		return composed;
+	}
+
+	/**
+	 * Create a retry-enabled version of this RunnableStructa.
+	 */
+	withRetry(
+		maxRetries: number,
+		delayMs: number = 0,
+		backoffMultiplier: number = 1
+	): RunnableStructa<TState, TIn, TOut> {
+		if (!this._runner) {
+			throw new Error(
+				`Cannot add retry to RunnableStructa "${this.kind}" without a runner. Use withRunner() first.`
+			);
+		}
+
+		const self = this;
+		let currentDelay = delayMs;
+
+		const retryRunner = async (input: TIn): Promise<TOut> => {
+			let lastError: Error;
+
+			for (let attempt = 0; attempt <= maxRetries; attempt++) {
+				try {
+					return await self.run(input);
+				} catch (error) {
+					lastError = error as Error;
+
+					if (attempt < maxRetries) {
+						if (currentDelay > 0) {
+							await new Promise((resolve) =>
+								setTimeout(resolve, currentDelay)
+							);
+						}
+						currentDelay *= backoffMultiplier;
+					}
+				}
+			}
+
+			throw new Error(
+				`RunnableStructa "${self.kind}" failed after ${
+					maxRetries + 1
+				} attempts: ${lastError!.message}`
+			);
+		};
+
+		return new RunnableStructa<TState, TIn, TOut>(
+			`${this.kind}(retry:${maxRetries})`,
+			this._state,
+			retryRunner,
+			this._serializer
+		);
+	}
+
+	/**
+	 * Create a timeout-enabled version of this RunnableStructa.
+	 */
+	withTimeout(timeoutMs: number): RunnableStructa<TState, TIn, TOut> {
+		if (!this._runner) {
+			throw new Error(
+				`Cannot add timeout to RunnableStructa "${this.kind}" without a runner. Use withRunner() first.`
+			);
+		}
+
+		const self = this;
+		const timeoutRunner = async (input: TIn): Promise<TOut> => {
+			const timeoutPromise = new Promise<never>((_, reject) => {
+				setTimeout(() => {
+					reject(
+						new Error(
+							`RunnableStructa "${self.kind}" timed out after ${timeoutMs}ms`
+						)
+					);
+				}, timeoutMs);
+			});
+
+			return await Promise.race([self.run(input), timeoutPromise]);
+		};
+
+		return new RunnableStructa<TState, TIn, TOut>(
+			`${this.kind}(timeout:${timeoutMs}ms)`,
+			this._state,
+			timeoutRunner,
+			this._serializer
+		);
 	}
 }
