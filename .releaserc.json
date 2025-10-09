@@ -16,14 +16,6 @@
 			}
 		],
 		[
-			"@semantic-release/npm",
-			{
-				"npmPublish": true,
-				"pkgRoot": ".",
-				"tarballDir": "dist"
-			}
-		],
-		[
 			"@semantic-release/git",
 			{
 				"assets": [
