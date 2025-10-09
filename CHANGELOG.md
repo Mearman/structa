@@ -1,3 +1,15 @@
+# [1.4.0](https://github.com/Mearman/structa/compare/v1.3.0...v1.4.0) (2025-10-09)
+
+
+### Features
+
+* add capability registry system ([4c4e4d0](https://github.com/Mearman/structa/commit/4c4e4d0627ec37c4acbbfdffcadb2d7c6230d956))
+* add core enrichment types and interfaces ([1b9730a](https://github.com/Mearman/structa/commit/1b9730a80237888e0b26ce80017cb3b093b48450))
+* add enriched structa proxy implementation ([d731aaa](https://github.com/Mearman/structa/commit/d731aaa863346ffbc0ec33bed412d2d89e4a7bb1))
+* add example capability implementations ([d729060](https://github.com/Mearman/structa/commit/d72906071cdf4db3e7f74b7e50a1c26ab088fd49))
+* integrate enrichment system into structa core ([17033b3](https://github.com/Mearman/structa/commit/17033b3a0742c3dc2b7eea0a065b281b444ae121))
+* update module exports for enrichment system ([460cef8](https://github.com/Mearman/structa/commit/460cef8e2be2f0387e4bfc4682a83683b4a4fb36))
+
 # [1.3.0](https://github.com/Mearman/structa/compare/v1.2.0...v1.3.0) (2025-10-09)
 
 
