@@ -3,6 +3,7 @@ export * from "./capabilities";
 export * from "./capability-registry";
 export * from "./enriched-structa";
 export * from "./structa";
+export * from "./state-transitions";
 export * from "./types";
 
 // Specialized classes
