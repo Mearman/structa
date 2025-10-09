@@ -2,7 +2,7 @@
 import { capabilityRegistry } from "./capability-registry";
 import { EnrichedStructa, enrichedStructa } from "./enriched-structa";
 import { runnableCapability, RunnableCapability } from "./capabilities/index";
-import type { Immutable, Serialiser } from "./types";
+import type { Immutable, Serialiser, StructaState, StateByKind, StateTransition, TransitionRegistry } from "./types";
 
 /**
  * Deep immutability helper that uses Proxy to actively prevent mutations.
@@ -464,5 +464,45 @@ export class RunnableStructa<
 			timeoutRunner,
 			this._serializer
 		);
+	}
+}
+
+/**
+ * TypedStructa - extends Structa with discriminated union support for type-safe state transitions
+ */
+export class TypedStructa<T extends StructaState> extends Structa<T> {
+	/**
+	 * Type-safe transition method that ensures the transition function matches the state's kind
+	 */
+	transition(transitionFn: StateTransition<T>): TypedStructa<T> {
+		const newState = transitionFn(this._state);
+		const cloned = new TypedStructa<T>(this.kind, newState, this._serializer);
+		cloned._immutable = this._immutable;
+		return cloned;
+	}
+
+	/**
+	 * Get the current state with proper typing
+	 */
+	getTypedState(): T {
+		return this._state;
+	}
+
+	/**
+	 * Check if the state is of a specific kind
+	 */
+	isKind<K extends StructaState["kind"]>(kind: K): this is TypedStructa<StateByKind<K>> {
+		return this._state.kind === kind;
+	}
+
+	/**
+	 * Apply a transition from a registry
+	 */
+	applyTransition(registry: TransitionRegistry, transitionName: string): TypedStructa<T> {
+		const { applyTransition } = require("./state-transitions");
+		const newState = applyTransition(registry, this._state, transitionName);
+		const cloned = new TypedStructa<T>(this.kind, newState, this._serializer);
+		cloned._immutable = this._immutable;
+		return cloned;
 	}
 }
