@@ -1,4 +1,4 @@
-import { Capability, RunnableCapability } from "./core";
+import { Capability, RunnableCapability, CapabilityCompatibleInstance } from "./core";
 
 /**
  * Runnable capability implementation for execution and pipeline operations
@@ -8,7 +8,7 @@ export class RunnableCapabilityImpl<TIn = unknown, TOut = unknown>
 {
 	readonly name = "runnable";
 
-	private runners = new WeakMap<any, (input: TIn, state: Readonly<any>) => Promise<TOut> | TOut>();
+	private runners = new WeakMap<CapabilityCompatibleInstance<Record<string, unknown>>, (input: TIn, state: Readonly<Record<string, unknown>>) => Promise<TOut> | TOut>();
 
 	apply(instance: any): RunnableCapability<TIn, TOut> {
 		const self = this;
@@ -50,10 +50,10 @@ export class RunnableCapabilityImpl<TIn = unknown, TOut = unknown>
 				}
 			},
 
-			withRunner: (
-				runner: (input: TIn, state: Readonly<any>) => Promise<TOut> | TOut
-			): unknown => {
-				self.runners.set(instance, runner);
+			withRunner<TState = Record<string, unknown>>(
+				runner: (input: TIn, state: Readonly<TState>) => Promise<TOut> | TOut
+			): unknown {
+				self.runners.set(instance, runner as (input: TIn, state: Readonly<Record<string, unknown>>) => Promise<TOut> | TOut);
 				return instance; // Return the instance for chaining
 			},
 
@@ -70,7 +70,7 @@ export class RunnableCapabilityImpl<TIn = unknown, TOut = unknown>
 
 				const composedRunner = async (
 					input: TIn,
-					state: Readonly<any>
+					state: Readonly<Record<string, unknown>>
 				): Promise<UOut> => {
 					try {
 						const mid = await currentRunner(input, state);
