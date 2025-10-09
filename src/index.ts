@@ -2,8 +2,14 @@
 export * from "./structa";
 export * from "./types";
 
+// Specialized classes
+export { GraphStructa as Graph, GraphStructa } from "./graph-structa";
+export { TreeStructa as Tree, TreeStructa } from "./tree-structa";
+
 // Requested aliases:
-export { Structa as S } from "./structa";
+export { GraphStructa as GS } from "./graph-structa";
+export { RunnableStructa as RS, Structa as S } from "./structa";
+export { TreeStructa as TS } from "./tree-structa";
 
 /**
  * `s` — builder helper.
@@ -14,5 +20,35 @@ export function s<TState>(kind: string, initial: TState) {
 	return Structa.of<TState>(kind, initial).builder;
 }
 
+/**
+ * `rs` — RunnableStructa builder helper.
+ * Creates a RunnableStructa, returns its builder (staged immutable construction).
+ */
+import { RunnableStructa } from "./structa";
+export function rs<TState>(kind: string, initial: TState) {
+	return new RunnableStructa<TState, TState, TState>(kind, initial).builder;
+}
+
+/**
+ * `gs` — GraphStructa builder helper.
+ * Creates a GraphStructa, returns its builder (staged immutable construction).
+ */
+import { GraphState, GraphStructa } from "./graph-structa";
+export function gs<TNode = string, TEdge = unknown>(
+	kind: string,
+	initial: GraphState<TNode, TEdge>
+) {
+	return new GraphStructa(kind, initial).builder;
+}
+
+/**
+ * `ts` — TreeStructa builder helper.
+ * Creates a TreeStructa, returns its builder (staged immutable construction).
+ */
+import { TreeNode, TreeStructa } from "./tree-structa";
+export function ts<T = unknown>(kind: string, initial: TreeNode<T>) {
+	return new TreeStructa(kind, initial).builder;
+}
+
 // helpers
-export * from './helpers';
+export * from "./helpers";
