@@ -78,6 +78,8 @@ export class Structa<TState = Record<string, unknown>> {
 	protected _immutable?: boolean;
 	protected _serializer: Serialiser<TState>;
 
+
+
 	constructor(
 		kind: string,
 		initial: TState,
