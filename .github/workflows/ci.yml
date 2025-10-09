@@ -147,12 +147,12 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Download build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v5
         with:
           name: dist
 
       - name: Download package files
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v5
         with:
           name: package-files
 
@@ -212,12 +212,12 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Download build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v5
         with:
           name: dist
 
       - name: Download package files
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v5
         with:
           name: package-files
 
@@ -254,12 +254,12 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Download build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v5
         with:
           name: dist
 
       - name: Download package files
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v5
         with:
           name: package-files
 
