@@ -1,19 +1,19 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
-import { Structa } from "../../../src/index";
+import { RunnableStructa } from "../../../src/index";
 
 describe("mutable-compositional", () => {
 	it("should compose and run pipeline transformations", async () => {
 		type Num = { value: number };
 
-		const inc = new Structa<{}, Num, Num>("Inc", {}, (n) => ({
+		const inc = new RunnableStructa("Inc", {}, (n: Num) => ({
 			value: n.value + 1,
 		}));
-		const mul = new Structa<{}, Num, Num>("Mul", {}, (n) => ({
+		const mul = new RunnableStructa("Mul", {}, (n: Num) => ({
 			value: n.value * 3,
 		}));
 
-		const pipeline = inc.pipe(mul);
+		const pipeline = inc.pipeWithErrorHandling(mul);
 
 		const res = await pipeline.run({ value: 2 });
 

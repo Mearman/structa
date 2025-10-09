@@ -80,7 +80,6 @@ describe("Declarative Pattern", () => {
 			const original = Structa.of(
 				"custom",
 				{ value: "hello" },
-				undefined,
 				customSerializer
 			);
 
