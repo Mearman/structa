@@ -5,6 +5,7 @@ import {
 	hasCapabilities,
 	Structa
 } from "../../../src/index";
+import { graphCapability, treeCapability, runnableCapability } from "../../../src/example-capabilities";
 
 describe("Type Safety", () => {
 	interface TestState {
@@ -273,5 +274,60 @@ describe("Type Safety", () => {
 
 		assert.strictEqual((proxy as any).getValue(), 5);
 		assert.strictEqual((proxy as any).getValueDoubled(), 10);
+	});
+
+	it("should validate improved type safety for capability implementations", () => {
+		// Test that GraphState type is properly defined
+		const graphStructa = new Structa("graph", {
+			nodes: ["A", "B", "C"],
+			edges: [
+				["A", "B", "edge1"],
+				["B", "C", "edge2"]
+			] as Array<[string, string, string]>
+		});
+
+		const enriched = enrichedStructa(graphStructa).enrich(graphCapability);
+		const proxy = enriched.createProxy();
+
+		// Test graph operations work without type errors
+		assert.strictEqual((proxy as any).addNode("D"), undefined);
+		assert((proxy as any).hasEdge("A", "B"));
+		assert.strictEqual((proxy as any).getNeighbors("A").length, 1);
+
+		// Test TreeState type
+		const treeStructa = new Structa("tree", {
+			data: "root",
+			children: [
+				{
+					data: "child1",
+					children: []
+				}
+			]
+		});
+
+		const treeEnriched = enrichedStructa(treeStructa).enrich(treeCapability);
+		const treeProxy = treeEnriched.createProxy();
+
+		// Test tree operations work without type errors
+		assert.strictEqual((treeProxy as any).get([]), "root");
+		assert.strictEqual((treeProxy as any).depth(), 2);
+		assert.strictEqual((treeProxy as any).size(), 2);
+
+		// Test Runnable capability
+		const runnableStructa = new Structa("runnable", { counter: 0 });
+		const runnableEnriched = enrichedStructa(runnableStructa).enrich(runnableCapability);
+		const runnableProxy = runnableEnriched.createProxy();
+
+		// Configure the runner
+		(runnableProxy as any).withRunner((input: number, state: any) => {
+			(runnableProxy as any).update((s: any) => {
+				s.counter += input;
+			});
+			return (runnableProxy as any).state.counter;
+		});
+
+		// Test runnable operations work
+		assert.strictEqual((runnableProxy as any).run(5), 5);
+		assert.strictEqual((runnableProxy as any).run(3), 8);
 	});
 });
