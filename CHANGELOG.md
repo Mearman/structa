@@ -1,3 +1,11 @@
+## [1.1.2](https://github.com/Mearman/structa/compare/v1.1.1...v1.1.2) (2025-10-09)
+
+
+### Bug Fixes
+
+* add .npmignore to exclude development files from npm packages ([3b47364](https://github.com/Mearman/structa/commit/3b4736494cb220bd634d788fc580efa5a5bacce1))
+* exclude .tmp directory from git and npm packages ([f370e96](https://github.com/Mearman/structa/commit/f370e962c0a2ed9d606f983ae560eee969158e1f))
+
 ## [1.1.1](https://github.com/Mearman/structa/compare/v1.1.0...v1.1.1) (2025-10-09)
 
 
