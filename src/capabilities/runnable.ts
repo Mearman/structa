@@ -86,6 +86,32 @@ export class RunnableCapabilityImpl<TIn = unknown, TOut = unknown>
 				self.runners.set(instance, composedRunner as any);
 				return self.apply(instance) as any;
 			},
+
+			pipeAll: <TStages extends readonly RunnableCapability<any, any>[]>(
+				...stages: TStages
+			): RunnableCapability<TIn, any> => {
+				const currentRunner = self.runners.get(instance);
+				if (!currentRunner) {
+					throw new Error(
+						`Cannot pipe RunnableCapability without a runner. Use withRunner() first.`
+					);
+				}
+
+				// Compose all stages sequentially
+				const composedRunner = async (
+					input: TIn,
+					state: Readonly<any>
+				): Promise<any> => {
+					let result = await currentRunner(input, state);
+					for (const stage of stages) {
+						result = await stage.run(result);
+					}
+					return result;
+				};
+
+				self.runners.set(instance, composedRunner as any);
+				return self.apply(instance) as any;
+			},
 		};
 	}
 }

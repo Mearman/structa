@@ -361,6 +361,25 @@ export class RunnableStructa<
 	}
 
 	/**
+	 * Compose this RunnableStructa with multiple Runnable stages using variadic tuples.
+	 * Creates a pipeline that processes input through all stages sequentially.
+	 */
+	pipeAll<TStages extends readonly RunnableStructa<any, any, any>[]>(
+		...stages: TStages
+	): RunnableStructa<{}, TIn, any> {
+		const stageNames = [this.kind, ...stages.map(s => s.kind)].join('|>');
+		const composed = new RunnableStructa<{}, TIn, any>(
+			stageNames,
+			{}
+		);
+		const pipeline = this._enriched.createProxy().runnable.pipeAll(
+			...stages.map(s => s._enriched.createProxy().runnable)
+		);
+		composed._enriched.createProxy().runnable = pipeline;
+		return composed;
+	}
+
+	/**
 	 * Create a retry-enabled version of this RunnableStructa.
 	 */
 	withRetry(

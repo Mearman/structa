@@ -195,4 +195,82 @@ describe("Pipeline Pattern (pipe)", () => {
 
 		assert.strictEqual(result, "Alice (30) - alice@example.com");
 	});
+
+	it("should compose multiple stages with pipeAll using variadic tuples", async () => {
+		const doubler = new RunnableStructa(
+			"doubler",
+			{},
+			(input: number) => input * 2
+		);
+
+		const adder = new RunnableStructa(
+			"adder",
+			{},
+			(input: number) => input + 10
+		);
+
+		const multiplier = new RunnableStructa(
+			"multiplier",
+			{},
+			(input: number) => input * 3
+		);
+
+		const subtracter = new RunnableStructa(
+			"subtracter",
+			{},
+			(input: number) => input - 5
+		);
+
+		// Compose all stages using pipeAll with variadic tuples
+		const pipeline = doubler.pipeAll(adder, multiplier, subtracter);
+
+		const result = await pipeline.run(5);
+		// 5 * 2 = 10, then 10 + 10 = 20, then 20 * 3 = 60, then 60 - 5 = 55
+		assert.strictEqual(result, 55);
+		assert.strictEqual(pipeline.kind, "doubler|>adder|>multiplier|>subtracter");
+	});
+
+	it("should handle async operations in pipeAll pipeline", async () => {
+		const asyncDoubler = new RunnableStructa(
+			"asyncDoubler",
+			{},
+			async (input: number) => {
+				await new Promise(resolve => setTimeout(resolve, 5));
+				return input * 2;
+			}
+		);
+
+		const asyncAdder = new RunnableStructa(
+			"asyncAdder",
+			{},
+			async (input: number) => {
+				await new Promise(resolve => setTimeout(resolve, 5));
+				return input + 10;
+			}
+		);
+
+		const syncMultiplier = new RunnableStructa(
+			"syncMultiplier",
+			{},
+			(input: number) => input * 3
+		);
+
+		const pipeline = asyncDoubler.pipeAll(asyncAdder, syncMultiplier);
+		const result = await pipeline.run(3);
+		// 3 * 2 = 6, then 6 + 10 = 16, then 16 * 3 = 48
+		assert.strictEqual(result, 48);
+	});
+
+	it("should work with single stage in pipeAll", async () => {
+		const doubler = new RunnableStructa(
+			"doubler",
+			{},
+			(input: number) => input * 2
+		);
+
+		const pipeline = doubler.pipeAll();
+		const result = await pipeline.run(7);
+		assert.strictEqual(result, 14);
+		assert.strictEqual(pipeline.kind, "doubler");
+	});
 });

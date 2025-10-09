@@ -75,6 +75,13 @@ export interface RunnableCapability<TIn = unknown, TOut = unknown> {
 		next: RunnableCapability<TOut, UOut>,
 		errorHandler?: (error: Error, input: TIn) => Promise<UOut> | UOut
 	): RunnableCapability<TIn, UOut>;
+	pipeAll<TStages extends readonly RunnableCapability<any, any>[]>(
+		...stages: TStages
+	): RunnableCapability<TIn, TStages extends readonly [...infer _, infer Last]
+		? Last extends RunnableCapability<any, infer UOut>
+			? UOut
+			: never
+		: never>;
 }
 
 /**
