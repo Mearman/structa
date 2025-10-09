@@ -1,4 +1,4 @@
-import { Capability, TreeCapability } from "./core";
+import { Capability, TreeCapability, TreeState, TreeNode, TreePath, TreeVisitor, TreePredicate } from "./core";
 
 /**
  * Tree capability implementation for hierarchical tree operations on enriched instances
@@ -24,7 +24,7 @@ export class TreeCapabilityImpl<T = unknown>
 			}
 		};
 
-		const getNodeAt = (node: any, path: (string | number)[]): any => {
+		const getNodeAt = (node: TreeNode<T>, path: TreePath): TreeNode<T> | undefined => {
 			if (path.length === 0) return node;
 			const [first, ...rest] = path;
 			if (typeof first === "number") {
@@ -34,7 +34,7 @@ export class TreeCapabilityImpl<T = unknown>
 			return undefined; // Named paths not supported
 		};
 
-		const setNodeAt = (node: any, path: (string | number)[], value: T): boolean => {
+		const setNodeAt = (node: TreeNode<T>, path: TreePath, value: T): boolean => {
 			if (path.length === 0) {
 				node.data = value;
 				return true;
@@ -47,7 +47,7 @@ export class TreeCapabilityImpl<T = unknown>
 			return false;
 		};
 
-		const hasNodeAt = (node: any, path: (string | number)[]): boolean => {
+		const hasNodeAt = (node: TreeNode<T>, path: TreePath): boolean => {
 			if (path.length === 0) return true;
 			const [first, ...rest] = path;
 			if (typeof first === "number") {
@@ -57,7 +57,7 @@ export class TreeCapabilityImpl<T = unknown>
 			return false;
 		};
 
-		const deleteNodeAt = (node: any, path: (string | number)[]): any => {
+		const deleteNodeAt = (node: TreeNode<T>, path: TreePath): TreeNode<T> | undefined => {
 			if (path.length === 1) {
 				const [index] = path;
 				if (typeof index === "number" && index < node.children.length) {
@@ -73,7 +73,7 @@ export class TreeCapabilityImpl<T = unknown>
 			return undefined;
 		};
 
-		const insertNodeAt = (node: any, path: (string | number)[], childNode: any): boolean => {
+		const insertNodeAt = (node: TreeNode<T>, path: TreePath, childNode: TreeNode<T>): boolean => {
 			if (path.length === 0) {
 				node.children.push(childNode);
 				return true;
@@ -86,14 +86,14 @@ export class TreeCapabilityImpl<T = unknown>
 			return false;
 		};
 
-		const traverseNode = (node: any, path: (string | number)[], visitor: (node: any, path: (string | number)[]) => void): void => {
+		const traverseNode = (node: TreeNode<T>, path: TreePath, visitor: TreeVisitor<T>): void => {
 			visitor(node, path);
 			node.children.forEach((child: any, index: number) => {
 				traverseNode(child, [...path, index], visitor);
 			});
 		};
 
-		const findNodes = (node: any, path: (string | number)[], predicate: (node: any, path: (string | number)[]) => boolean): Array<{ node: any; path: (string | number)[] }> => {
+		const findNodes = (node: TreeNode<T>, path: TreePath, predicate: TreePredicate<T>): Array<{ node: TreeNode<T>; path: TreePath }> => {
 			const results: Array<{ node: any; path: (string | number)[] }> = [];
 			traverseNode(node, path, (n, p) => {
 				if (predicate(n, p)) results.push({ node: n, path: p });
@@ -101,12 +101,12 @@ export class TreeCapabilityImpl<T = unknown>
 			return results;
 		};
 
-		const getDepth = (node: any): number => {
+		const getDepth = (node: TreeNode<T>): number => {
 			if (node.children.length === 0) return 1;
 			return 1 + Math.max(...node.children.map((child: any) => getDepth(child)));
 		};
 
-		const getSize = (node: any): number => {
+		const getSize = (node: TreeNode<T>): number => {
 			let count = 1; // Count the current node
 			for (const child of node.children) {
 				count += getSize(child);
@@ -114,12 +114,12 @@ export class TreeCapabilityImpl<T = unknown>
 			return count;
 		};
 
-		const getHeight = (node: any): number => {
+		const getHeight = (node: TreeNode<T>): number => {
 			if (node.children.length === 0) return 0;
 			return 1 + Math.max(...node.children.map((child: any) => getHeight(child)));
 		};
 
-		const isBalanced = (node: any): boolean => {
+		const isBalanced = (node: TreeNode<T>): boolean => {
 			const heights = node.children.map((child: any) => getHeight(child));
 			if (heights.length === 0) return true;
 			const minHeight = Math.min(...heights);
@@ -127,14 +127,14 @@ export class TreeCapabilityImpl<T = unknown>
 			return maxHeight - minHeight <= 1;
 		};
 
-		const cloneTree = (node: any): any => {
+		const cloneTree = (node: TreeNode<T>): TreeNode<T> => {
 			return {
 				data: node.data,
 				children: node.children.map((child: any) => cloneTree(child))
 			};
 		};
 
-		const treesEqual = (a: any, b: any): boolean => {
+		const treesEqual = (a: TreeNode<T>, b: TreeNode<T>): boolean => {
 			if (a.data !== b.data) return false;
 			if (a.children.length !== b.children.length) return false;
 			for (let i = 0; i < a.children.length; i++) {
@@ -143,7 +143,7 @@ export class TreeCapabilityImpl<T = unknown>
 			return true;
 		};
 
-		const treeToArray = (node: any): any[] => {
+		const treeToArray = (node: TreeNode<T>): T[] => {
 			const result = [node.data];
 			for (const child of node.children) {
 				result.push(...treeToArray(child));
@@ -151,7 +151,7 @@ export class TreeCapabilityImpl<T = unknown>
 			return result;
 		};
 
-		const arrayToTree = (array: any[], index = 0): { node: any; nextIndex: number } => {
+		const arrayToTree = (array: T[], index = 0): { node: TreeNode<T>; nextIndex: number } => {
 			const data = array[index];
 			const children: any[] = [];
 			let currentIndex = index + 1;
@@ -190,26 +190,26 @@ export class TreeCapabilityImpl<T = unknown>
 			},
 
 			// Tree traversal
-			traverse: (visitor: (node: any, path: (string | number)[]) => void): void => {
+			traverse: (visitor: TreeVisitor<T>): void => {
 				traverseNode(getState(), [], visitor);
 			},
 
-			find: (predicate: (node: any, path: (string | number)[]) => boolean): Array<{ node: any; path: (string | number)[] }> => {
+			find: (predicate: TreePredicate<T>): Array<{ node: TreeNode<T>; path: TreePath }> => {
 				return findNodes(getState(), [], predicate);
 			},
 
-			filter: (predicate: (node: any, path: (string | number)[]) => boolean): Array<{ node: any; path: (string | number)[] }> => {
+			filter: (predicate: TreePredicate<T>): Array<{ node: TreeNode<T>; path: TreePath }> => {
 				return findNodes(getState(), [], predicate);
 			},
 
 			// Tree manipulation
-			insert: (path: (string | number)[], node: any): void => {
+			insert: (path: TreePath, node: TreeNode<T>): void => {
 				updateState((state) => {
 					insertNodeAt(state, path, node);
 				});
 			},
 
-			remove: (path: (string | number)[]): any | undefined => {
+			remove: (path: TreePath): TreeNode<T> | undefined => {
 				let removed: any;
 				updateState((state) => {
 					removed = deleteNodeAt(state, path);
@@ -217,7 +217,7 @@ export class TreeCapabilityImpl<T = unknown>
 				return removed;
 			},
 
-			move: (fromPath: (string | number)[], toPath: (string | number)[]): boolean => {
+			move: (fromPath: TreePath, toPath: TreePath): boolean => {
 				const nodeToMove = getNodeAt(getState(), fromPath);
 				if (!nodeToMove) return false;
 
@@ -265,11 +265,11 @@ export class TreeCapabilityImpl<T = unknown>
 				}
 			},
 
-			toArray: (): any[] => {
+			toArray: (): T[] => {
 				return treeToArray(getState());
 			},
 
-			fromArray: (array: any[]): void => {
+			fromArray: (array: T[]): void => {
 				const { node } = arrayToTree(array);
 				updateState(() => node);
 			},
