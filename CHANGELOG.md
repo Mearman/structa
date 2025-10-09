@@ -1,3 +1,12 @@
+# [1.3.0](https://github.com/Mearman/structa/compare/v1.2.0...v1.3.0) (2025-10-09)
+
+
+### Features
+
+* add factory helper functions ([5877bc2](https://github.com/Mearman/structa/commit/5877bc27a1535872d8c42329e3aba89249abd81d))
+* add specialized class exports and builder helper functions ([21316d6](https://github.com/Mearman/structa/commit/21316d61c7f9130ebd89078a0c5a4ee35770217c))
+* add tests for GraphStructa and RunnableStructa ([5692d88](https://github.com/Mearman/structa/commit/5692d88aa5cd915fbb66e8f29f9f770667b291a8))
+
 # [1.2.0](https://github.com/Mearman/structa/compare/v1.1.2...v1.2.0) (2025-10-09)
 
 
