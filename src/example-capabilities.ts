@@ -553,7 +553,7 @@ export class GraphCapabilityImpl<TNode = string, TEdge = unknown>
 				updateState((s: any) => {
 					s.nodes = s.nodes.filter((n: TNode) => n !== node);
 					s.edges = s.edges.filter(
-						([from, to]: [TNode, TNode, TEdge?]) => from !== node && to !== node
+						([from, to]: [from: TNode, to: TNode, data?: TEdge]) => from !== node && to !== node
 					);
 				});
 			},
@@ -562,13 +562,13 @@ export class GraphCapabilityImpl<TNode = string, TEdge = unknown>
 				this.apply(instance).addNode(from);
 				this.apply(instance).addNode(to);
 				updateState((s: any) => {
-					s.edges.push([from, to, data]);
+					s.edges.push([from, to, data] as [from: TNode, to: TNode, data?: TEdge]);
 				});
 			},
 
 			removeEdge: (from: TNode, to: TNode): void => {
 				updateState((s: any) => {
-					s.edges = s.edges.filter(([f, t]: [TNode, TNode, TEdge?]) => !(f === from && t === to));
+					s.edges = s.edges.filter(([f, t]: [from: TNode, to: TNode, data?: TEdge]) => !(f === from && t === to));
 				});
 			},
 

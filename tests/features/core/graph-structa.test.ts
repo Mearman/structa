@@ -153,4 +153,42 @@ describe("GraphStructa", () => {
 		assert.strictEqual(stats.hasCycles, false);
 		assert.strictEqual(typeof stats.density, "number");
 	});
+
+	it("should support labeled tuples for better type safety and clarity", () => {
+		// Create a graph with labeled tuple edges
+		const graph = new GraphStructa<string, { weight: number }>("WeightedGraph", {
+			nodes: [],
+			edges: [] as Array<[from: string, to: string, data?: { weight: number }]>,
+		});
+
+		// Add nodes and edges using labeled tuple syntax
+		graph.addNode("A");
+		graph.addNode("B");
+		graph.addNode("C");
+		graph.addEdge("A", "B", { weight: 5 });
+		graph.addEdge("B", "C", { weight: 3 });
+		graph.addEdge("A", "C", { weight: 8 });
+
+		// Verify the structure uses labeled tuples
+		assert.strictEqual(graph.state.nodes.length, 3);
+		assert.strictEqual(graph.state.edges.length, 3);
+
+		// Test that we can access edge data with proper typing
+		const edgeDataAB = graph.getEdgeData("A", "B");
+		assert.deepStrictEqual(edgeDataAB, { weight: 5 });
+
+		const edgeDataBC = graph.getEdgeData("B", "C");
+		assert.deepStrictEqual(edgeDataBC, { weight: 3 });
+
+		// Test serialization preserves labeled tuple structure
+		const serialized = graph.toJSON();
+		const deserialized = GraphStructa.fromJSON(serialized);
+
+		assert.deepStrictEqual(deserialized.state.nodes, ["A", "B", "C"]);
+		assert.strictEqual(deserialized.state.edges.length, 3);
+
+		// Verify deserialized edges maintain the labeled tuple structure
+		const deserializedEdgeData = deserialized.getEdgeData("A", "B");
+		assert.deepStrictEqual(deserializedEdgeData, { weight: 5 });
+	});
 });

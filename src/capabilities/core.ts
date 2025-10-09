@@ -122,7 +122,13 @@ export interface GraphCapability<TNode = string, TEdge = unknown> {
 	// Cycle-safe serialization
 	toJSON(): unknown;
 	fromJSON?(blob: unknown): GraphCapability<TNode, TEdge>;
-}
+};
+
+/**
+ * Labeled tuple type for graph edges with named elements.
+ * Provides better self-documentation and IntelliSense support.
+ */
+export type GraphEdge<TNode, TEdge = unknown> = [from: TNode, to: TNode, data?: TEdge];
 
 /**
  * Tree capability for hierarchical tree operations on enriched instances

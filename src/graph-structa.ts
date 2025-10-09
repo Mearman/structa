@@ -1,14 +1,15 @@
 // src/graph-structa.ts
 import { Structa } from "./structa";
 import { enrichedStructa, EnrichedStructa } from "./enriched-structa";
-import { graphCapability, GraphCapability } from "./capabilities/index";
+import { graphCapability, GraphCapability, GraphEdge } from "./capabilities/index";
 
 /**
  * Graph state representation with nodes and edges.
+ * Uses labeled tuples for better self-documentation and type safety.
  */
 export type GraphState<TNode = string, TEdge = unknown> = {
 	nodes: TNode[];
-	edges: Array<[TNode, TNode, TEdge?]>;
+	edges: Array<[from: TNode, to: TNode, data?: TEdge]>;
 };
 
 /**
@@ -125,11 +126,9 @@ export class GraphStructa<TNode = string, TEdge = unknown> extends Structa<
 		const nodes = data.nodes || [];
 		const state: GraphState<TNode, TEdge> = {
 			nodes,
-			edges: (data.edges || []).map(([fromIdx, toIdx, edgeData]) => [
-				nodes[fromIdx],
-				nodes[toIdx],
-				edgeData,
-			]),
+			edges: (data.edges || []).map(([fromIdx, toIdx, edgeData]) =>
+				[nodes[fromIdx], nodes[toIdx], edgeData] as GraphEdge<TNode, TEdge>
+			),
 		};
 
 		return new GraphStructa(data.kind || "Graph", state);

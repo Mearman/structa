@@ -1,4 +1,4 @@
-import { Capability, GraphCapability } from "./core";
+import { Capability, GraphCapability, GraphEdge } from "./core";
 
 /**
  * Graph capability implementation for graph operations on enriched instances
@@ -39,7 +39,7 @@ export class GraphCapabilityImpl<TNode = string, TEdge = unknown>
 				updateState((s: any) => {
 					s.nodes = s.nodes.filter((n: TNode) => n !== node);
 					s.edges = s.edges.filter(
-						([from, to]: [TNode, TNode, TEdge?]) => from !== node && to !== node
+						([from, to]: GraphEdge<TNode, TEdge>) => from !== node && to !== node
 					);
 				});
 			},
@@ -48,13 +48,13 @@ export class GraphCapabilityImpl<TNode = string, TEdge = unknown>
 				this.apply(instance).addNode(from);
 				this.apply(instance).addNode(to);
 				updateState((s: any) => {
-					s.edges.push([from, to, data]);
+					s.edges.push([from, to, data] as GraphEdge<TNode, TEdge>);
 				});
 			},
 
 			removeEdge: (from: TNode, to: TNode): void => {
 				updateState((s: any) => {
-					s.edges = s.edges.filter(([f, t]: [TNode, TNode, TEdge?]) => !(f === from && t === to));
+					s.edges = s.edges.filter(([f, t]: GraphEdge<TNode, TEdge>) => !(f === from && t === to));
 				});
 			},
 
@@ -62,32 +62,32 @@ export class GraphCapabilityImpl<TNode = string, TEdge = unknown>
 			getNeighbors: (node: TNode): TNode[] => {
 				const state = getState();
 				return state.edges
-					.filter(([from, to]: [TNode, TNode, TEdge?]) => from === node || to === node)
-					.map(([from, to]: [TNode, TNode, TEdge?]) => (from === node ? to : from));
+					.filter(([from, to]: GraphEdge<TNode, TEdge>) => from === node || to === node)
+					.map(([from, to]: GraphEdge<TNode, TEdge>) => (from === node ? to : from));
 			},
 
 			getOutgoingNeighbors: (node: TNode): TNode[] => {
 				const state = getState();
 				return state.edges
-					.filter(([from]: [TNode, TNode, TEdge?]) => from === node)
-					.map(([, to]: [TNode, TNode, TEdge?]) => to);
+					.filter(([from]: GraphEdge<TNode, TEdge>) => from === node)
+					.map(([, to]: GraphEdge<TNode, TEdge>) => to);
 			},
 
 			getIncomingNeighbors: (node: TNode): TNode[] => {
 				const state = getState();
 				return state.edges
-					.filter(([, to]: [TNode, TNode, TEdge?]) => to === node)
-					.map(([from]: [TNode, TNode, TEdge?]) => from);
+					.filter(([, to]: GraphEdge<TNode, TEdge>) => to === node)
+					.map(([from]: GraphEdge<TNode, TEdge>) => from);
 			},
 
 			hasEdge: (from: TNode, to: TNode): boolean => {
 				const state = getState();
-				return state.edges.some(([f, t]: [TNode, TNode, TEdge?]) => f === from && t === to);
+				return state.edges.some(([f, t]: GraphEdge<TNode, TEdge>) => f === from && t === to);
 			},
 
 			getEdgeData: (from: TNode, to: TNode): TEdge | undefined => {
 				const state = getState();
-				const edge = state.edges.find(([f, t]: [TNode, TNode, TEdge?]) => f === from && t === to);
+				const edge = state.edges.find(([f, t]: GraphEdge<TNode, TEdge>) => f === from && t === to);
 				return edge?.[2];
 			},
 
@@ -303,7 +303,7 @@ export class GraphCapabilityImpl<TNode = string, TEdge = unknown>
 
 				return {
 					nodes: state.nodes,
-					edges: state.edges.map(([from, to, data]: [TNode, TNode, TEdge?]) => [
+					edges: state.edges.map(([from, to, data]: GraphEdge<TNode, TEdge>) => [
 						nodeRefs.get(from),
 						nodeRefs.get(to),
 						data,
@@ -322,11 +322,9 @@ export class GraphCapabilityImpl<TNode = string, TEdge = unknown>
 				const nodes = data.nodes || [];
 				const newState = {
 					nodes,
-					edges: (data.edges || []).map(([fromIdx, toIdx, edgeData]: [number, number, TEdge?]) => [
-						nodes[fromIdx],
-						nodes[toIdx],
-						edgeData,
-					]),
+					edges: (data.edges || []).map(([fromIdx, toIdx, edgeData]: [number, number, TEdge?]) =>
+						[nodes[fromIdx], nodes[toIdx], edgeData] as GraphEdge<TNode, TEdge>
+					),
 				};
 
 				// Update the instance state using update method
