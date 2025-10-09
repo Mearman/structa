@@ -1,3 +1,14 @@
+# [3.2.0](https://github.com/Mearman/structa/compare/v3.1.0...v3.2.0) (2025-10-09)
+
+
+### Features
+
+* add comprehensive tests for discriminated union status transitions ([42a6d52](https://github.com/Mearman/structa/commit/42a6d524ae8fc99bd52d2c14933113921b624f14))
+* add discriminated union status methods to Structa class ([a9828d0](https://github.com/Mearman/structa/commit/a9828d072f6e01984c1981e954d0e412529119d6))
+* add discriminated union types for status-based state management ([826766c](https://github.com/Mearman/structa/commit/826766c7af01551edf9ac0ca9510249eaade0508))
+* export discriminated union status functionality ([c256bd3](https://github.com/Mearman/structa/commit/c256bd3f0d60dfe74a8920fc85f266378fa1ed02))
+* implement type-safe status transition functions ([0fe4bff](https://github.com/Mearman/structa/commit/0fe4bffdc586ae6af2f2f365c9b5c40aa93ae254))
+
 # [3.1.0](https://github.com/Mearman/structa/compare/v3.0.0...v3.1.0) (2025-10-09)
 
 
