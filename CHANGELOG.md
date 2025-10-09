@@ -3,7 +3,7 @@
 
 ### Features
 
-* add default serializer to AbstractStructu ([e9fbbe9](https://github.com/Mearman/structa/commit/e9fbbe9077e871c7b727b3da28d7ccd942382fbc))
+* add default serializer to AbstractStructa ([e9fbbe9](https://github.com/Mearman/structa/commit/e9fbbe9077e871c7b727b3da28d7ccd942382fbc))
 * add GitHub Packages publishing to CI/CD ([eb33f79](https://github.com/Mearman/structa/commit/eb33f790218fbd7897f647c704681341b124452d))
 * add manual trigger support for CI and release workflows ([d38dc35](https://github.com/Mearman/structa/commit/d38dc352a73e2efb59d4d95b34893bf80e190c8c))
 * add test script and @types/node dependency ([9ab8de1](https://github.com/Mearman/structa/commit/9ab8de102e2d1a15298aa19312fe408f462ae44c))
