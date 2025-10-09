@@ -1,0 +1,28 @@
+{
+	"name": "structa",
+	"version": "1.0.0",
+	"description": "A TypeScript library for structured data with fluent, builder, factory, declarative, and pipeline patterns",
+	"main": "dist/index.js",
+	"types": "dist/index.d.ts",
+	"scripts": {
+		"build": "tsc",
+		"dev": "tsc --watch",
+		"example": "tsx src/examples/single-definition.ts",
+		"prepublishOnly": "npm run build"
+	},
+	"keywords": [
+		"typescript",
+		"patterns",
+		"fluent",
+		"builder",
+		"pipeline",
+		"compositional"
+	],
+	"author": "",
+	"license": "MIT",
+	"devDependencies": {
+		"tsx": "^4.20.6",
+		"typescript": "^5.9.3"
+	},
+	"packageManager": "pnpm@10.18.1"
+}
