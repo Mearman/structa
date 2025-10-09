@@ -19,6 +19,8 @@
 		"dev": "tsup --watch",
 		"example": "tsx src/examples/single-definition.ts",
 		"test": "node --import tsx --test tests/**/*.test.ts",
+		"test:coverage": "node --import tsx --test --experimental-test-coverage --test-coverage-include='src/**' tests/**/*.test.ts",
+		"test:coverage:lcov": "node --import tsx --test --experimental-test-coverage --test-coverage-include='src/**' --test-reporter=lcov --test-reporter-destination=coverage/lcov.info tests/**/*.test.ts",
 		"prepublishOnly": "npm run build"
 	},
 	"keywords": [
