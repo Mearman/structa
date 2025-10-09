@@ -1,5 +1,7 @@
 // src/tree-structa.ts
 import { Structa } from "./structa";
+import { enrichedStructa, EnrichedStructa } from "./enriched-structa";
+import { treeCapability, TreeCapability } from "./capabilities/index";
 import type { Serialiser } from "./types";
 
 /**
@@ -40,18 +42,22 @@ export type TreeReducer<T, R> = (
 ) => R;
 
 /**
- * TreeStructa - extends Structa with hierarchical tree operations
+ * TreeStructa - extends Structa with hierarchical tree operations.
+ * Now uses the tree capability system internally for all functionality.
  */
 export class TreeStructa<T = unknown> extends Structa<TreeNode<T>> {
+	private _enriched: EnrichedStructa<TreeNode<T>, { tree: TreeCapability<T> }>;
+
 	constructor(
 		kind: string,
 		initial: TreeNode<T>,
 		serializer?: Serialiser<TreeNode<T>>
 	) {
 		super(kind, initial, serializer);
+		this._enriched = enrichedStructa(this).enrich(treeCapability);
 	}
 
-	/** Shallow clone preserving tree structure */
+	/** Clone method that preserves TreeStructa type and capabilities. */
 	protected clone(): this {
 		const copyState = structuredClone(this._state) as TreeNode<T>;
 		const cloned = new TreeStructa<T>(
@@ -88,34 +94,15 @@ export class TreeStructa<T = unknown> extends Structa<TreeNode<T>> {
 	 * Set data at the specified path
 	 */
 	setAt(path: TreePath, data: T): this {
-		const target = this.getTarget();
-		this.setNodeAt(target._state, path, data);
-		return target;
-	}
-
-	private setNodeAt(node: TreeNode<T>, path: TreePath, data: T): void {
-		if (path.length === 0) {
-			node.data = data;
-			return;
-		}
-
-		const [first, ...rest] = path;
-		if (typeof first === "number") {
-			if (first >= node.children.length) {
-				throw new Error(`Path segment ${first} out of bounds`);
-			}
-			this.setNodeAt(node.children[first], rest, data);
-		} else {
-			throw new Error("Named path segments not supported yet");
-		}
+		this._enriched.createProxy().tree.set(path, data);
+		return this;
 	}
 
 	/**
 	 * Get data at the specified path
 	 */
 	getAt(path: TreePath): T | undefined {
-		const node = this.getNode(path);
-		return node?.data;
+		return this._enriched.createProxy().tree.get(path);
 	}
 
 	// ---------- Tree Structure Operations ----------
@@ -124,60 +111,15 @@ export class TreeStructa<T = unknown> extends Structa<TreeNode<T>> {
 	 * Attach a child node at the specified path
 	 */
 	attach(path: TreePath, child: TreeNode<T>): this {
-		const target = this.getTarget();
-		this.attachAt(target._state, path, child);
-		return target;
-	}
-
-	private attachAt(
-		node: TreeNode<T>,
-		path: TreePath,
-		child: TreeNode<T>
-	): void {
-		if (path.length === 0) {
-			node.children.push(child);
-			return;
-		}
-
-		const [first, ...rest] = path;
-		if (typeof first === "number") {
-			if (first >= node.children.length) {
-				throw new Error(`Path segment ${first} out of bounds`);
-			}
-			this.attachAt(node.children[first], rest, child);
-		} else {
-			throw new Error("Named path segments not supported yet");
-		}
+		this._enriched.createProxy().tree.insert(path, child);
+		return this;
 	}
 
 	/**
 	 * Detach a child node at the specified path
 	 */
 	detach(path: TreePath): TreeNode<T> | undefined {
-		const target = this.getTarget();
-		return this.detachAt(target._state, path);
-	}
-
-	private detachAt(
-		node: TreeNode<T>,
-		path: TreePath
-	): TreeNode<T> | undefined {
-		if (path.length === 1) {
-			const [index] = path;
-			if (typeof index === "number" && index < node.children.length) {
-				return node.children.splice(index, 1)[0];
-			}
-			return undefined;
-		}
-
-		const [first, ...rest] = path;
-		if (typeof first === "number") {
-			if (first >= node.children.length) {
-				return undefined;
-			}
-			return this.detachAt(node.children[first], rest);
-		}
-		return undefined;
+		return this._enriched.createProxy().tree.remove(path) as unknown as TreeNode<T> | undefined;
 	}
 
 	// ---------- Tree Traversal Operations ----------
@@ -186,31 +128,14 @@ export class TreeStructa<T = unknown> extends Structa<TreeNode<T>> {
 	 * Visit all nodes in the tree
 	 */
 	visit(visitor: TreeVisitor<T>): void {
-		this.visitNode(this._state, [], visitor);
-	}
-
-	private visitNode(
-		node: TreeNode<T>,
-		path: TreePath,
-		visitor: TreeVisitor<T>
-	): void {
-		visitor(node, path);
-		node.children.forEach((child, index) => {
-			this.visitNode(child, [...path, index], visitor);
-		});
+		this._enriched.createProxy().tree.traverse(visitor);
 	}
 
 	/**
 	 * Find nodes matching a predicate
 	 */
 	find(predicate: TreePredicate<T>): { node: TreeNode<T>; path: TreePath }[] {
-		const results: { node: TreeNode<T>; path: TreePath }[] = [];
-		this.visit((node, path) => {
-			if (predicate(node, path)) {
-				results.push({ node, path });
-			}
-		});
-		return results;
+		return this._enriched.createProxy().tree.find(predicate);
 	}
 
 	/**
@@ -219,40 +144,30 @@ export class TreeStructa<T = unknown> extends Structa<TreeNode<T>> {
 	findFirst(
 		predicate: TreePredicate<T>
 	): { node: TreeNode<T>; path: TreePath } | undefined {
-		let result: { node: TreeNode<T>; path: TreePath } | undefined;
-		this.visit((node, path) => {
-			if (!result && predicate(node, path)) {
-				result = { node, path };
-			}
-		});
-		return result;
+		const results = this.find(predicate);
+		return results.length > 0 ? results[0] : undefined;
 	}
 
 	/**
 	 * Map the tree structure
 	 */
 	mapTree<U>(mapper: TreeMapper<T, U>): TreeStructa<U> {
-		const mappedRoot = this.mapNode(this._state, [], mapper);
+		// For mapping, we need to create a new tree by traversing and transforming
+		const newRoot: TreeNode<U> = { data: mapper(this._state, []), children: [] };
+		const mapChildren = (source: TreeNode<T>, target: TreeNode<U>, path: TreePath) => {
+			target.children = source.children.map((child, index) => {
+				const childPath = [...path, index];
+				const mappedChild: TreeNode<U> = { data: mapper(child, childPath), children: [] };
+				mapChildren(child, mappedChild, childPath);
+				return mappedChild;
+			});
+		};
+		mapChildren(this._state, newRoot, []);
 		return new TreeStructa<U>(
 			`${this.kind}-mapped`,
-			mappedRoot,
+			newRoot,
 			this._serializer as any
 		);
-	}
-
-	private mapNode<U>(
-		node: TreeNode<T>,
-		path: TreePath,
-		mapper: TreeMapper<T, U>
-	): TreeNode<U> {
-		const mappedData = mapper(node, path);
-		const mappedChildren: TreeNode<U>[] = node.children.map(
-			(child, index) => this.mapNode<U>(child, [...path, index], mapper)
-		);
-		return {
-			data: mappedData,
-			children: mappedChildren,
-		};
 	}
 
 	/**
@@ -331,23 +246,14 @@ export class TreeStructa<T = unknown> extends Structa<TreeNode<T>> {
 	 * Get the depth of the tree
 	 */
 	get depth(): number {
-		return this.getDepth(this._state);
-	}
-
-	private getDepth(node: TreeNode<T>): number {
-		if (node.children.length === 0) return 1;
-		return (
-			1 + Math.max(...node.children.map((child) => this.getDepth(child)))
-		);
+		return this._enriched.createProxy().tree.depth();
 	}
 
 	/**
 	 * Get the total number of nodes in the tree
 	 */
 	get size(): number {
-		let count = 0;
-		this.visit(() => count++);
-		return count;
+		return this._enriched.createProxy().tree.size();
 	}
 
 	/**
