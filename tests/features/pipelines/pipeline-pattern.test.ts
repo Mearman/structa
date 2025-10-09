@@ -1,22 +1,22 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
-import { Structa } from "../../../src/structa";
+import { RunnableStructa } from "../../../src/structa";
 
 describe("Pipeline Pattern (pipe)", () => {
 	it("should compose two runnable instances", async () => {
-		const doubler = Structa.of(
+		const doubler = new RunnableStructa(
 			"doubler",
 			{},
 			async (input: number) => input * 2
 		);
 
-		const adder = Structa.of(
+		const adder = new RunnableStructa(
 			"adder",
 			{},
 			async (input: number) => input + 10
 		);
 
-		const pipeline = doubler.pipe(adder);
+		const pipeline = doubler.pipeWithErrorHandling(adder);
 
 		const result = await pipeline.run(5);
 		// 5 * 2 = 10, then 10 + 10 = 20
@@ -24,22 +24,26 @@ describe("Pipeline Pattern (pipe)", () => {
 	});
 
 	it("should create pipeline with combined kind", async () => {
-		const step1 = Structa.of("step1", {}, (x: number) => x + 1);
-		const step2 = Structa.of("step2", {}, (x: number) => x * 3);
+		const step1 = new RunnableStructa("step1", {}, (x: number) => x + 1);
+		const step2 = new RunnableStructa("step2", {}, (x: number) => x * 3);
 
-		const pipeline = step1.pipe(step2);
+		const pipeline = step1.pipeWithErrorHandling(step2);
 
 		assert.strictEqual(pipeline.kind, "step1|>step2");
 	});
 
 	it("should handle async operations in pipeline", async () => {
-		const asyncFetch = Structa.of("fetch", {}, async (id: number) => {
-			// Simulate async operation
-			await new Promise((resolve) => setTimeout(resolve, 10));
-			return { id, data: `item-${id}` };
-		});
+		const asyncFetch = new RunnableStructa(
+			"fetch",
+			{},
+			async (id: number) => {
+				// Simulate async operation
+				await new Promise((resolve) => setTimeout(resolve, 10));
+				return { id, data: `item-${id}` };
+			}
+		);
 
-		const asyncTransform = Structa.of(
+		const asyncTransform = new RunnableStructa(
 			"transform",
 			{},
 			async (item: { id: number; data: string }) => {
@@ -48,18 +52,28 @@ describe("Pipeline Pattern (pipe)", () => {
 			}
 		);
 
-		const pipeline = asyncFetch.pipe(asyncTransform);
+		const pipeline = asyncFetch.pipeWithErrorHandling(asyncTransform);
 		const result = await pipeline.run(42);
 
 		assert.strictEqual(result, "ITEM-42");
 	});
 
 	it("should chain multiple pipes", async () => {
-		const add5 = Structa.of("add5", {}, (x: number) => x + 5);
-		const multiply2 = Structa.of("multiply2", {}, (x: number) => x * 2);
-		const subtract3 = Structa.of("subtract3", {}, (x: number) => x - 3);
+		const add5 = new RunnableStructa("add5", {}, (x: number) => x + 5);
+		const multiply2 = new RunnableStructa(
+			"multiply2",
+			{},
+			(x: number) => x * 2
+		);
+		const subtract3 = new RunnableStructa(
+			"subtract3",
+			{},
+			(x: number) => x - 3
+		);
 
-		const pipeline = add5.pipe(multiply2).pipe(subtract3);
+		const pipeline = add5
+			.pipeWithErrorHandling(multiply2)
+			.pipeWithErrorHandling(subtract3);
 
 		const result = await pipeline.run(10);
 		// 10 + 5 = 15, then 15 * 2 = 30, then 30 - 3 = 27
@@ -67,39 +81,43 @@ describe("Pipeline Pattern (pipe)", () => {
 	});
 
 	it("should handle type transformations through pipeline", async () => {
-		const parseNumber = Structa.of("parse", {}, (input: string) => {
-			return parseInt(input, 10);
-		});
+		const parseNumber = new RunnableStructa(
+			"parse",
+			{},
+			(input: string) => {
+				return parseInt(input, 10);
+			}
+		);
 
-		const isEven = Structa.of("check", {}, (num: number) => {
+		const isEven = new RunnableStructa("check", {}, (num: number) => {
 			return num % 2 === 0;
 		});
 
-		const pipeline = parseNumber.pipe(isEven);
+		const pipeline = parseNumber.pipeWithErrorHandling(isEven);
 
 		assert.strictEqual(await pipeline.run("42"), true);
 		assert.strictEqual(await pipeline.run("43"), false);
 	});
 
 	it("should handle synchronous runners in pipeline", async () => {
-		const step1 = Structa.of("sync1", {}, (x: number) => x * 2);
-		const step2 = Structa.of("sync2", {}, (x: number) => x + 1);
+		const step1 = new RunnableStructa("sync1", {}, (x: number) => x * 2);
+		const step2 = new RunnableStructa("sync2", {}, (x: number) => x + 1);
 
-		const pipeline = step1.pipe(step2);
+		const pipeline = step1.pipeWithErrorHandling(step2);
 		const result = await pipeline.run(5);
 
 		assert.strictEqual(result, 11);
 	});
 
 	it("should propagate errors through pipeline", async () => {
-		const thrower = Structa.of("thrower", {}, (x: number) => {
+		const thrower = new RunnableStructa("thrower", {}, (x: number) => {
 			if (x < 0) throw new Error("Negative input");
 			return x * 2;
 		});
 
-		const adder = Structa.of("adder", {}, (x: number) => x + 10);
+		const adder = new RunnableStructa("adder", {}, (x: number) => x + 10);
 
-		const pipeline = thrower.pipe(adder);
+		const pipeline = thrower.pipeWithErrorHandling(adder);
 
 		await assert.rejects(
 			async () => {
@@ -107,7 +125,8 @@ describe("Pipeline Pattern (pipe)", () => {
 			},
 			{
 				name: "Error",
-				message: "Negative input",
+				message:
+					'Execution failed in "thrower|>adder": Execution failed in "thrower": Negative input',
 			}
 		);
 	});
@@ -116,7 +135,7 @@ describe("Pipeline Pattern (pipe)", () => {
 		let count1 = 0;
 		let count2 = 0;
 
-		const stateful1 = Structa.of(
+		const stateful1 = new RunnableStructa(
 			"stateful1",
 			{ count: 0 },
 			(input: number, state) => {
@@ -125,7 +144,7 @@ describe("Pipeline Pattern (pipe)", () => {
 			}
 		);
 
-		const stateful2 = Structa.of(
+		const stateful2 = new RunnableStructa(
 			"stateful2",
 			{ total: 0 },
 			(input: number, state) => {
@@ -134,7 +153,7 @@ describe("Pipeline Pattern (pipe)", () => {
 			}
 		);
 
-		const pipeline = stateful1.pipe(stateful2);
+		const pipeline = stateful1.pipeWithErrorHandling(stateful2);
 
 		const result = await pipeline.run(5);
 		// stateful1: count = 5, returns 5
@@ -154,7 +173,7 @@ describe("Pipeline Pattern (pipe)", () => {
 			email: string;
 		}
 
-		const addEmail = Structa.of(
+		const addEmail = new RunnableStructa(
 			"addEmail",
 			{},
 			(user: User): UserWithEmail => ({
@@ -163,11 +182,15 @@ describe("Pipeline Pattern (pipe)", () => {
 			})
 		);
 
-		const formatUser = Structa.of("format", {}, (user: UserWithEmail) => {
-			return `${user.name} (${user.age}) - ${user.email}`;
-		});
+		const formatUser = new RunnableStructa(
+			"format",
+			{},
+			(user: UserWithEmail) => {
+				return `${user.name} (${user.age}) - ${user.email}`;
+			}
+		);
 
-		const pipeline = addEmail.pipe(formatUser);
+		const pipeline = addEmail.pipeWithErrorHandling(formatUser);
 		const result = await pipeline.run({ name: "Alice", age: 30 });
 
 		assert.strictEqual(result, "Alice (30) - alice@example.com");
