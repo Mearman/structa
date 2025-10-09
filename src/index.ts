@@ -13,3 +13,6 @@ import { Structa } from "./structa";
 export function s<TState>(kind: string, initial: TState) {
 	return Structa.of<TState>(kind, initial).builder;
 }
+
+// helpers
+export * from './helpers';
