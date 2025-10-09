@@ -1,3 +1,15 @@
+# [3.0.0](https://github.com/Mearman/structa/compare/v2.0.0...v3.0.0) (2025-10-09)
+
+
+### Features
+
+* introduce labeled tuples for graph edges ([44ccde0](https://github.com/Mearman/structa/commit/44ccde00dc7f0ba6014a9d803b3d0a3716d06960))
+
+
+### BREAKING CHANGES
+
+* Graph edge representation now uses labeled tuples for improved clarity
+
 # [2.0.0](https://github.com/Mearman/structa/compare/v1.5.0...v2.0.0) (2025-10-09)
 
 
