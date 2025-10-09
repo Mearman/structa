@@ -119,3 +119,45 @@ export type StateTransition<T extends StructaState> = (state: T) => T;
 export type TransitionRegistry = {
 	[K in StructaState["kind"]]?: Record<string, StateTransition<StateByKind<K>>>;
 };
+
+/**
+ * Discriminated union for Structa instance states based on mutability status.
+ * Provides type-safe state transitions and prevents impossible states.
+ */
+export type StructaStatusState<TData> =
+	| { status: 'mutable'; data: TData }
+	| { status: 'immutable'; data: Immutable<TData> }
+	| { status: 'building'; data: TData; changes: Partial<TData> };
+
+/**
+ * Type guard to check if a value is a valid StructaStatusState
+ */
+export function isStructaStatusState<TData>(value: unknown): value is StructaStatusState<TData> {
+	return (
+		typeof value === "object" &&
+		value !== null &&
+		typeof (value as any).status === "string" &&
+		['mutable', 'immutable', 'building'].includes((value as any).status)
+	);
+}
+
+/**
+ * Type guard for mutable status
+ */
+export function isMutableStatus<TData>(state: StructaStatusState<TData>): state is { status: 'mutable'; data: TData } {
+	return state.status === 'mutable';
+}
+
+/**
+ * Type guard for immutable status
+ */
+export function isImmutableStatus<TData>(state: StructaStatusState<TData>): state is { status: 'immutable'; data: Immutable<TData> } {
+	return state.status === 'immutable';
+}
+
+/**
+ * Type guard for building status
+ */
+export function isBuildingStatus<TData>(state: StructaStatusState<TData>): state is { status: 'building'; data: TData; changes: Partial<TData> } {
+	return state.status === 'building';
+}
