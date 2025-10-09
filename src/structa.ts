@@ -1,6 +1,7 @@
 // src/structa.ts
 import { capabilityRegistry } from "./capability-registry";
 import { EnrichedStructa, enrichedStructa } from "./enriched-structa";
+import { runnableCapability, RunnableCapability } from "./capabilities/index";
 import type { Immutable, Serialiser } from "./types";
 
 /**
@@ -287,14 +288,14 @@ export class Structa<TState = Record<string, unknown>> {
 
 /**
  * RunnableStructa — extends Structa with enhanced execution capabilities.
- * Adds withRunner method, improved error handling in pipelines, and execution utilities.
+ * Now uses the runnable capability system internally for all functionality.
  */
 export class RunnableStructa<
 	TState = Record<string, unknown>,
 	TIn = unknown,
 	TOut = unknown
 > extends Structa<TState> {
-	protected _runner?: (input: TIn) => Promise<TOut> | TOut;
+	private _enriched: EnrichedStructa<TState, { runnable: RunnableCapability<TIn, TOut> }>;
 
 	constructor(
 		kind: string,
@@ -303,20 +304,19 @@ export class RunnableStructa<
 		serializer?: Serialiser<TState>
 	) {
 		super(kind, initial, serializer);
+		this._enriched = enrichedStructa(this).enrich(runnableCapability);
 		if (runner) {
-			this._runner = (input: TIn) => runner(input, this.state);
+			this._enriched.createProxy().runnable.withRunner(runner);
 		}
 	}
 
-	/** Clone method that preserves RunnableStructa type and runner. */
+	/** Clone method that preserves RunnableStructa type and capabilities. */
 	protected clone(): this {
 		const copyState = structuredClone(this._state) as TState;
 		const cloned = new RunnableStructa<TState, TIn, TOut>(
 			this.kind,
 			copyState,
-			this._runner
-				? (input: TIn, state: Readonly<TState>) => this._runner!(input)
-				: undefined,
+			undefined, // Runner will be copied via capability
 			this._serializer
 		) as unknown as this;
 		// preserve immutable flag
@@ -329,45 +329,13 @@ export class RunnableStructa<
 		runner: (input: TIn, state: Readonly<TState>) => Promise<TOut> | TOut
 	): RunnableStructa<TState, TIn, TOut> {
 		const cloned = this.clone() as RunnableStructa<TState, TIn, TOut>;
-		cloned._runner = (input: TIn) => runner(input, cloned.state);
+		cloned._enriched.createProxy().runnable.withRunner(runner);
 		return cloned;
 	}
 
 	/** Enhanced run method with error context. */
 	run(input: TIn): Promise<TOut> | TOut {
-		if (!this._runner) {
-			throw new Error(
-				`RunnableStructa "${this.kind}" has no runner configured. Use withRunner() to add one.`
-			);
-		}
-
-		try {
-			const result = this._runner(input);
-			// If result is a Promise, wrap it with error handling
-			if (result instanceof Promise) {
-				return result.catch((error) => {
-					const enhancedError = new Error(
-						`Execution failed in "${this.kind}": ${
-							error instanceof Error
-								? error.message
-								: String(error)
-						}`
-					);
-					(enhancedError as any).cause = error;
-					throw enhancedError;
-				});
-			}
-			return result;
-		} catch (error) {
-			// Enhance error with context for sync errors
-			const enhancedError = new Error(
-				`Execution failed in "${this.kind}": ${
-					error instanceof Error ? error.message : String(error)
-				}`
-			);
-			(enhancedError as any).cause = error;
-			throw enhancedError;
-		}
+		return this._enriched.createProxy().runnable.run(input);
 	}
 
 	/**
@@ -378,22 +346,15 @@ export class RunnableStructa<
 		next: RunnableStructa<unknown, TOut, UOut>,
 		errorHandler?: (error: Error, input: TIn) => Promise<UOut> | UOut
 	): RunnableStructa<{}, TIn, UOut> {
-		const self = this;
 		const composed = new RunnableStructa<{}, TIn, UOut>(
 			`${this.kind}|>${next.kind}`,
-			{},
-			async (input: TIn, _state: Readonly<{}>) => {
-				try {
-					const mid = await self.run(input);
-					return await next.run(mid);
-				} catch (error) {
-					if (errorHandler) {
-						return await errorHandler(error as Error, input);
-					}
-					throw error; // Re-throw if no error handler
-				}
-			}
+			{}
 		);
+		const pipeline = this._enriched.createProxy().runnable.pipeWithErrorHandling(
+			next._enriched.createProxy().runnable,
+			errorHandler
+		);
+		composed._enriched.createProxy().runnable = pipeline;
 		return composed;
 	}
 
@@ -405,7 +366,8 @@ export class RunnableStructa<
 		delayMs: number = 0,
 		backoffMultiplier: number = 1
 	): RunnableStructa<TState, TIn, TOut> {
-		if (!this._runner) {
+		const proxy = this._enriched.createProxy() as any;
+		if (!proxy.runnable._runners.has(this)) {
 			throw new Error(
 				`Cannot add retry to RunnableStructa "${this.kind}" without a runner. Use withRunner() first.`
 			);
@@ -453,7 +415,8 @@ export class RunnableStructa<
 	 * Create a timeout-enabled version of this RunnableStructa.
 	 */
 	withTimeout(timeoutMs: number): RunnableStructa<TState, TIn, TOut> {
-		if (!this._runner) {
+		const proxy = this._enriched.createProxy() as any;
+		if (!proxy.runnable._runners.has(this)) {
 			throw new Error(
 				`Cannot add timeout to RunnableStructa "${this.kind}" without a runner. Use withRunner() first.`
 			);
