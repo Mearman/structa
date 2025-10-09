@@ -1,0 +1,18 @@
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+echo "Running pre-commit checks..."
+
+# Type check
+echo "Type checking..."
+pnpm run typecheck || exit 1
+
+# Build
+echo "Building..."
+pnpm run build || exit 1
+
+# Run tests
+echo "Running tests..."
+pnpm test || exit 1
+
+echo "All pre-commit checks passed!"
