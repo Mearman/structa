@@ -1,3 +1,11 @@
+# [3.3.0](https://github.com/Mearman/structa/compare/v3.2.0...v3.3.0) (2025-10-10)
+
+
+### Features
+
+* add type validation helpers for structa state kinds and status ([c0e9582](https://github.com/Mearman/structa/commit/c0e95827ce71d244caeec241f3cd058e471e9887))
+* add utility types for enhanced capability type safety ([c8a59ee](https://github.com/Mearman/structa/commit/c8a59eeec9796b31fe20c1799ea0297b857d4008))
+
 # [3.2.0](https://github.com/Mearman/structa/compare/v3.1.0...v3.2.0) (2025-10-09)
 
 
