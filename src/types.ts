@@ -98,8 +98,17 @@ export function isStructaState(value: unknown): value is StructaState {
 	return (
 		typeof value === "object" &&
 		value !== null &&
-		typeof (value as any).kind === "string"
+		typeof (value as Record<string, unknown>).kind === "string" &&
+		isValidStateKind((value as Record<string, unknown>).kind as string)
 	);
+}
+
+/**
+ * Helper function to validate state kinds
+ */
+function isValidStateKind(kind: string): kind is StructaState["kind"] {
+	const validKinds: StructaState["kind"][] = ["counter", "todo", "user-profile", "form", "workflow"];
+	return validKinds.includes(kind as StructaState["kind"]);
 }
 
 /**
@@ -136,9 +145,17 @@ export function isStructaStatusState<TData>(value: unknown): value is StructaSta
 	return (
 		typeof value === "object" &&
 		value !== null &&
-		typeof (value as any).status === "string" &&
-		['mutable', 'immutable', 'building'].includes((value as any).status)
+		typeof (value as Record<string, unknown>).status === "string" &&
+		isValidStatus((value as Record<string, unknown>).status as string)
 	);
+}
+
+/**
+ * Helper function to validate status values
+ */
+function isValidStatus(status: string): status is StructaStatusState<unknown>["status"] {
+	const validStatuses: StructaStatusState<unknown>["status"][] = ["mutable", "immutable", "building"];
+	return validStatuses.includes(status as StructaStatusState<unknown>["status"]);
 }
 
 /**
