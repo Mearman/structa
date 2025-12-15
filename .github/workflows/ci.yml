@@ -109,13 +109,13 @@ jobs:
         run: pnpm run build:prod
 
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: dist
           path: dist
 
       - name: Upload package files
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: package-files
           path: |
